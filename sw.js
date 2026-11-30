@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mystore-shell-v25';
+const CACHE_NAME = 'mystore-shell-v26';
 const APP_SHELL = [
   './',
   './index.html',

@@ -11,7 +11,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const fmt = n => (Number(n) || 0).toFixed(2);
+const fmt = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
 const num = s => Number(String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/[٬,\s]/g, ''));
 const dt = d => new Date(d).toLocaleString('ar', { dateStyle:'short', timeStyle:'short' });
 const coll = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
@@ -222,6 +222,7 @@ $('#dialog-form').addEventListener('submit', e => {
 /* ============ التنقل بين الشاشات ============ */
 const TITLES = {
   stats: 'الإحصائيات',
+  feed: 'آخر الحركات',
   new: 'فاتورة جديدة',
   customers: 'العملاء',
   customer: 'ملف العميل',
@@ -466,6 +467,7 @@ function renderStats(){
 
   renderFeedFilters();
   renderFeed();
+  renderDebtDistribution();
 
 
   // أعلى 5 مدينين
@@ -478,6 +480,101 @@ function renderStats(){
       </div>
     </div>`).join('')
     : '<div class="empty">لا توجد ديون حالياً.</div>';
+}
+
+
+/* ---- توزيع إجمالي الديون حسب العميل ---- */
+const DEBT_OTHERS_COLOR = '#9ca3af';
+const DEBT_COLORS = ['#0f766e', '#7c3aed', '#d97706', '#2563eb', '#be123c', '#65a30d', '#0891b2'];
+// أول 7 عملاء بألوان ثابتة متباعدة، والبقية بدرجات لون موزّعة بالزاوية الذهبية
+const debtSliceColor = i => i < DEBT_COLORS.length
+  ? DEBT_COLORS[i]
+  : `hsl(${((i * 137.508 + 154) % 360).toFixed(1)} ${62 + (i % 3) * 5}% ${39 + (i % 4) * 4}%)`;
+
+function renderDebtDistribution(){
+  const host = $('#debt-chart');
+  const count = $('#debt-chart-count');
+  if (!host) return;
+
+  const debtors = [...C]
+    .map(c => ({ name: c.name, value: Math.max(0, Number(c.debt) || 0) }))
+    .filter(c => c.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const total = debtors.reduce((sum, c) => sum + c.value, 0);
+  if (count) count.textContent = `${debtors.length} عميل`;
+
+  if (!debtors.length || total <= 0){
+    host.classList.remove('has-active');
+    host.innerHTML = '<div class="empty">لا توجد ديون لعرضها في الرسم البياني.</div>';
+    return;
+  }
+
+  // الديون التي تقل عن 1٪ من الإجمالي تُجمع في شريحة «آخرون» (إن وُجد اثنان فأكثر)
+  const small = debtors.filter(c => c.value / total < 0.01);
+  const groupSmall = small.length >= 2;
+  const main = groupSmall ? debtors.filter(c => c.value / total >= 0.01) : debtors;
+  const items = main.map((c, i) => ({ ...c, color: debtSliceColor(i) }));
+  if (groupSmall){
+    items.push({ name: `آخرون (${small.length})`, value: small.reduce((sum, c) => sum + c.value, 0), color: DEBT_OTHERS_COLOR });
+  }
+  items.forEach(it => { it.share = (it.value / total) * 100; });
+
+  const radius = 40, circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  const segments = items.map((it, i) => {
+    const len = (it.share / 100) * circumference;
+    const seg = `<circle class="debt-seg" data-i="${i}" tabindex="0" role="button" aria-label="${esc(it.name)}: ${fmt(it.value)}، ${it.share.toFixed(1)}٪" cx="50" cy="50" r="${radius}" stroke="${it.color}" stroke-dasharray="${len.toFixed(3)} ${circumference.toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}"></circle>`;
+    offset += len;
+    return seg;
+  }).join('');
+
+  host.classList.remove('has-active');
+  host.innerHTML = `
+    <div class="debt-chart-visual">
+      <div class="debt-donut" role="group" aria-label="رسم دائري يوضح توزيع الديون على ${debtors.length} عميلاً">
+        <svg viewBox="0 0 100 100" aria-hidden="false">${segments}</svg>
+        <div class="debt-donut-hole"><span class="debt-hole-label">إجمالي الديون المستحقة</span><strong class="debt-hole-value">${fmt(total)}</strong><small class="debt-hole-share"></small></div>
+      </div>
+    </div>
+    <div class="debt-chart-legend" aria-label="تفاصيل ديون العملاء">
+      ${items.map((it, i) => `<div class="debt-legend-row" data-i="${i}" tabindex="0" role="button" title="${esc(it.name)}">
+          <span class="debt-legend-dot" style="--slice-color:${it.color}"></span>
+          <span class="debt-legend-name">${esc(it.name)}</span>
+          <span class="debt-legend-share">${it.share.toFixed(1)}٪</span>
+          <strong class="debt-legend-value">${fmt(it.value)}</strong>
+        </div>`).join('')}
+    </div>`;
+
+  // تمييز شريحة: يعمل بالنقر/اللمس ولوحة المفاتيح؛ النقر على الشريحة نفسها مرة ثانية أو خارجها يلغي التمييز
+  const labelEl = host.querySelector('.debt-hole-label');
+  const valueEl = host.querySelector('.debt-hole-value');
+  const shareEl = host.querySelector('.debt-hole-share');
+  const setActive = i => {
+    host.classList.toggle('has-active', i !== null);
+    host.querySelectorAll('[data-i]').forEach(el => el.classList.toggle('active', Number(el.dataset.i) === i));
+    const it = i === null ? null : items[i];
+    labelEl.textContent = it ? it.name : 'إجمالي الديون المستحقة';
+    valueEl.textContent = fmt(it ? it.value : total);
+    shareEl.textContent = it ? `${it.share.toFixed(1)}٪` : '';
+  };
+  let active = null;
+  const toggle = i => { active = active === i ? null : i; setActive(active); };
+  host.onclick = e => {
+    const t = e.target.closest('[data-i]');
+    if (t) toggle(Number(t.dataset.i)); else if (active !== null){ active = null; setActive(null); }
+  };
+  host.onkeydown = e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const t = e.target.closest('[data-i]');
+    if (t){ e.preventDefault(); toggle(Number(t.dataset.i)); }
+  };
+  // المؤشر (حاسوب فقط): معاينة مؤقتة عند المرور دون تغيير الحالة المثبَّتة
+  host.onmouseover = e => {
+    if (!window.matchMedia('(hover: hover)').matches) return;
+    const t = e.target.closest('[data-i]');
+    if (t) setActive(Number(t.dataset.i));
+  };
+  host.onmouseleave = () => setActive(active);
 }
 
 function renderFeedFilters(){
@@ -1065,8 +1162,9 @@ function txCardHTML(r){
   const seller = r.by ? ` · البائع: ${esc(r.by)}` : (r.k !== 'pay' ? ' · البائع: —' : '');
   const target = r.src === 'pay' ? 'data-open-payment' : 'data-open-invoice';
   return `<div class="tx ${r.k} ${r.edited ? 'edited' : ''}" ${clickable ? `${target}="${r.id}" style="cursor:pointer"` : ''}>
-    <div class="t1"><span>${esc(r.who || '—')}</span><span ${amtClass}>${sign}${fmt(r.amt)}</span></div>
-    <div class="t2"><span>${esc(r.title)}${seller}</span><span>${esc(dt(r.d))}</span></div>
+    <div class="t1 tx-head"><span class="tx-customer">${esc(r.who || '—')}</span><span class="tx-amount" ${amtClass}>${sign}${fmt(r.amt)}</span></div>
+    <div class="t2 tx-details"><span class="tx-description">${esc(r.title)}</span><span class="tx-date">${esc(dt(r.d))}</span></div>
+    ${r.by ? `<div class="tx-seller">البائع: ${esc(r.by)}</div>` : ''}
   </div>`;
 }
 
@@ -1095,7 +1193,7 @@ document.addEventListener('click', async e => {
       message: `العميل: ${c.name} · الرصيد الحالي: ${fmt(c.debt)}`,
       confirmText: 'حفظ التسديد',
       fields: [
-        { name: 'amount', label: 'المبلغ المستلَم', value: Number(c.debt) > 0 ? fmt(c.debt) : '', inputMode: 'decimal', dir: 'ltr', placeholder: '0.00' },
+        { name: 'amount', label: 'المبلغ المستلَم', value: Number(c.debt) > 0 ? String(Math.round(Number(c.debt) * 100) / 100) : '', inputMode: 'decimal', dir: 'ltr', placeholder: '0.00' },
         { name: 'note', label: 'ملاحظة التسديد (اختياري)', value: '', placeholder: 'بيان أو ملاحظة اختيارية' }
       ]
     });
