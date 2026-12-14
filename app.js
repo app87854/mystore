@@ -869,7 +869,7 @@ function renderCustomerDetail(id){
       ${admin ? `<button class="btn" data-limit="${c.id}">تعديل الحد</button>` : ''}
       ${admin ? `<button class="btn" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)" data-del="${c.id}">حذف العميل</button>` : ''}
     </div>`;
-
+  renderCustLink(c);
 
   // الكشف يُقرأ من الجلب المنفصل؛ لا يُعرض إلا كاملاً حتى لا يخطئ الرصيد
   const src = TX[String(id)];
@@ -1169,6 +1169,67 @@ function txCardHTML(r){
 }
 
 
+/* ============ رابط العميل السري (كشف حساب للقراءة فقط) ============ */
+const custLinkUrl = token => new URL('statement.html', location.href).href + '#' + token;
+let custLinkBusy = false;
+
+async function renderCustLink(c){
+  const head = $('#profile-head');
+  let box = $('#cust-link');
+  if (!box){ box = document.createElement('div'); box.id = 'cust-link'; head.after(box); }
+  if (!admin){ box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="card" style="margin:12px 0"><b>رابط العميل</b><div class="hint">جارٍ التحقق…</div></div>';
+  const { data, error } = await sb.from('customer_access_tokens')
+    .select('created_at,last_used_at')
+    .eq('customer_id', c.id).is('revoked_at', null).maybeSingle();
+  if (detailCustomerId !== c.id) return;               // غادر المستخدم الملف أثناء الجلب
+  if (error){ box.innerHTML = '<div class="card" style="margin:12px 0"><b>رابط العميل</b><div class="hint">تعذّر التحقق من الرابط</div></div>'; return; }
+  const status = data
+    ? `يوجد رابط فعّال منذ ${dt(data.created_at)}${data.last_used_at ? ' · آخر فتح ' + dt(data.last_used_at) : ' · لم يُفتح بعد'}`
+    : 'لا يوجد رابط فعّال لهذا العميل';
+  box.innerHTML = `<div class="card" style="margin:12px 0">
+    <b>رابط العميل</b>
+    <div class="hint" style="margin:6px 0">${esc(status)}</div>
+    <div id="cust-link-out"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn sm" data-cust-link-gen="${c.id}">${data ? 'توليد رابط جديد' : 'توليد رابط'}</button>
+      ${data ? `<button class="btn del sm" data-cust-link-revoke="${c.id}">إلغاء الرابط</button>` : ''}
+    </div>
+    <div class="hint" style="margin-top:8px">من يملك الرابط يرى حساب العميل، لا ترسله إلا للعميل نفسه. توليد رابط جديد يلغي القديم فورًا، والرابط يظهر مرة واحدة فقط.</div>
+  </div>`;
+}
+
+async function genCustLink(id){
+  if (custLinkBusy) return; custLinkBusy = true;
+  try {
+    const { data: token, error } = await sb.rpc('create_customer_token', { p_customer_id: id });
+    if (error || !token) return toast('تعذّر توليد الرابط: ' + (error?.message || 'خطأ غير معروف'), false);
+    const c = C.find(x => String(x.id) === String(id));
+    const url = custLinkUrl(token);
+    const num = waNumber(c?.phone);
+    const text = `السلام عليكم ${c?.name || ''}، هذا رابط كشف حسابك عندنا، تستطيع فتحه في أي وقت لمعرفة رصيدك وحركاتك:\n${url}`;
+    const wa = num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}`
+                   : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const out = $('#cust-link-out');
+    if (out) out.innerHTML = `<input readonly dir="ltr" value="${esc(url)}" style="margin:8px 0">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn alt sm" data-cust-link-copy="${esc(url)}">نسخ الرابط</button>
+        <a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(wa)}">إرسال واتساب</a>
+      </div>`;
+    toast('تم توليد الرابط، انسخه أو أرسله الآن فلن يظهر مرة أخرى');
+  } finally { custLinkBusy = false; }
+}
+
+async function revokeCustLink(id){
+  const ok = await openDialog({ title: 'إلغاء رابط العميل', message: 'سيتوقف الرابط الحالي فورًا ولن يستطيع العميل فتح كشفه به.', confirmText: 'إلغاء الرابط', danger: true });
+  if (!ok) return;
+  const { error } = await sb.rpc('revoke_customer_token', { p_customer_id: id });
+  if (error) return toast('تعذّر الإلغاء: ' + error.message, false);
+  toast('أُلغي الرابط');
+  const c = C.find(x => String(x.id) === String(id));
+  if (c) renderCustLink(c);
+}
+
 /* ============ النقر على البطاقات والأزرار ============ */
 document.addEventListener('click', async e => {
   const btn = e.target.closest('button');   // الزر الذي بدأ العملية؛ يُعطَّل داخل run() حتى تنتهي
@@ -1184,6 +1245,13 @@ document.addEventListener('click', async e => {
   let v;
   if ((v = g('print-full'))) return printStatement(v, e.target.closest('[data-print-full]'), true);
   if ((v = g('print-statement'))) return printStatement(v, e.target.closest('[data-print-statement]'));
+  if ((v = g('cust-link-gen'))) return genCustLink(v);
+  if ((v = g('cust-link-revoke'))) return revokeCustLink(v);
+  if ((v = g('cust-link-copy'))) {
+    try { await navigator.clipboard.writeText(v); toast('نُسخ الرابط'); }
+    catch { toast('تعذّر النسخ، انسخ الرابط يدويًا', false); }
+    return;
+  }
   if ((v = g('receipt'))) { const [s, id] = v.split(':'); return printReceipt(s, id); }
   if ((v = g('pay'))) {
     const c = C.find(x => String(x.id) === String(v));

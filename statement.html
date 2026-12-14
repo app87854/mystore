@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>كشف الحساب</title>
+<style>
+  :root{--ink:#1c2321;--mute:#66736f;--line:#d9dfdc;--bg:#f3f5f2;--main:#0f5c4d;--main2:#147a68;--bad:#b3261e;--ok:#166534;--soft:#f6f8f7}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:linear-gradient(135deg,var(--main),var(--main2));color:#fff;padding:22px 16px 26px;text-align:center}
+  header .shop{font-size:15px;opacity:.9;min-height:20px}
+  header h1{margin:6px 0 2px;font-size:24px;font-weight:800}
+  header .sub{font-size:13px;opacity:.85}
+  main{max-width:560px;margin:-14px auto 0;padding:0 14px 28px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .bal{text-align:center;padding:20px 16px}
+  .bal .lbl{font-size:14px;color:var(--mute)}
+  .bal .amt{font-size:40px;font-weight:800;line-height:1.25;color:var(--bad)}
+  .bal .amt.zero,.bal .amt.credit{color:var(--ok)}
+  .bal .cur{font-size:15px;font-weight:700;color:var(--mute)}
+  h2{font-size:16px;margin:18px 4px 10px;color:var(--main)}
+  .tx{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+  .t1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:700}
+  .t1 .a{white-space:nowrap}
+  .a.plus{color:var(--bad)} .a.minus{color:var(--ok)}
+  .t2{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute);margin-top:3px}
+  .paid{font-size:13px;color:var(--mute);margin-top:3px}
+  .run{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);border-top:1px dashed var(--line);margin-top:8px;padding-top:7px}
+  .run b{color:var(--ink)}
+  .state{text-align:center;padding:44px 20px;color:var(--mute);font-size:16px;line-height:1.9}
+  .state .big{font-size:34px;display:block;margin-bottom:8px}
+  footer{text-align:center;font-size:13px;color:var(--mute);line-height:2;padding:6px 16px 30px}
+  footer a{color:var(--main);font-weight:700;text-decoration:none}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="shop" id="shop"></div>
+  <h1>كشف الحساب</h1>
+  <div class="sub" id="who"></div>
+</header>
+<main>
+  <div class="card state" id="loading"><span class="big">⏳</span>جارٍ تحميل كشف حسابك…</div>
+  <div class="card state hidden" id="error"><span class="big">🔒</span>هذا الرابط غير صالح.<br>تواصل مع المحل للحصول على رابط جديد.</div>
+  <div id="content" class="hidden">
+    <div class="card bal">
+      <div class="lbl" id="bal-lbl">الرصيد المستحق</div>
+      <div><span class="amt" id="bal-amt">0</span> <span class="cur">دينار</span></div>
+    </div>
+    <h2>الحركات</h2>
+    <div id="moves"></div>
+  </div>
+</main>
+<footer id="foot"></footer>
+<script>
+  /* إعدادات المحل: تُملأ قبل النشر */
+  const SHOP_NAME = '';   /* مثال: محل … */
+  const SHOP_PHONE = '';  /* مثال: 09xxxxxxxx */
+
+  const SUPABASE_URL = 'https://xnadkvsvdcksbusvobnk.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_bIQuyBrBDrE8SdX-W8iP4g_PvPuz_us';
+
+  const fmt = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.abs(Number(n) || 0));
+  const dt = d => new Date(d).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' });
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const $ = id => document.getElementById(id);
+
+  $('shop').textContent = SHOP_NAME;
+  $('foot').innerHTML = 'صفحة للاطلاع فقط، لا يمكن تعديل أي شيء منها.'
+    + (SHOP_PHONE ? '<br>للاستفسار: <a href="tel:' + esc(SHOP_PHONE) + '">' + esc(SHOP_PHONE) + '</a>' : '');
+
+  function fail(){ $('loading').classList.add('hidden'); $('error').classList.remove('hidden'); }
+
+  const TYPES = {
+    invoice:      { label: 'فاتورة دين',  sign: '+', cls: 'plus'  },
+    disbursement: { label: 'فاتورة سداد', sign: '−', cls: 'minus' },
+    payment:      { label: 'تسديد',       sign: '−', cls: 'minus' }
+  };
+
+  function render(data){
+    const bal = Number(data.balance) || 0;
+    $('who').textContent = data.name || '';
+    $('bal-lbl').textContent = bal > 0 ? 'الرصيد المستحق عليك' : bal < 0 ? 'رصيد لك عند المحل' : 'لا دين عليك';
+    const amt = $('bal-amt');
+    amt.textContent = fmt(bal);
+    amt.className = 'amt' + (bal === 0 ? ' zero' : bal < 0 ? ' credit' : '');
+
+    const moves = Array.isArray(data.movements) ? data.movements : [];
+    $('moves').innerHTML = moves.length ? [...moves].reverse().map(m => {
+      const t = TYPES[m.type] || { label: 'حركة', sign: '', cls: '' };
+      const paid = Number(m.paid) || 0, total = Number(m.amount) || 0;
+      const paidLine = (m.type === 'invoice' && paid > 0)
+        ? '<div class="paid">مدفوع منها ' + fmt(paid) + ' دينار · المتبقي ' + fmt(total - paid) + ' دينار</div>' : '';
+      return '<div class="tx">'
+        + '<div class="t1"><span>' + t.label + '</span><span class="a ' + t.cls + '">' + t.sign + ' ' + fmt(total) + ' دينار</span></div>'
+        + '<div class="t2"><span>' + esc(dt(m.date)) + '</span></div>'
+        + paidLine
+        + '<div class="run"><span>الرصيد بعد الحركة</span><b>' + (Number(m.balance) < 0 ? 'له ' : '') + fmt(m.balance) + ' دينار</b></div>'
+        + '</div>';
+    }).join('') : '<div class="card state">لا توجد حركات بعد.</div>';
+
+    $('loading').classList.add('hidden');
+    $('content').classList.remove('hidden');
+  }
+
+  (async () => {
+    let token = '';
+    try { token = decodeURIComponent(location.hash.slice(1)).trim(); } catch { token = location.hash.slice(1).trim(); }
+    if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return fail();
+    try {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/get_customer_statement', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_token: token })
+      });
+      if (!res.ok) return fail();
+      render(await res.json());
+    } catch { fail(); }
+  })();
+</script>
+</body>
+</html>
