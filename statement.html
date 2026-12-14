@@ -26,6 +26,7 @@
   .t1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:700}
   .t1 .a{white-space:nowrap}
   .a.plus{color:var(--bad)} .a.minus{color:var(--ok)}
+  .note{font-size:14px;color:var(--ink,#1f2937);margin-top:4px}
   .t2{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute);margin-top:3px}
   .paid{font-size:13px;color:var(--mute);margin-top:3px}
   .run{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);border-top:1px dashed var(--line);margin-top:8px;padding-top:7px}
@@ -98,6 +99,7 @@
       return '<div class="tx">'
         + '<div class="t1"><span>' + t.label + '</span><span class="a ' + t.cls + '">' + t.sign + ' ' + fmt(total) + ' دينار</span></div>'
         + '<div class="t2"><span>' + esc(dt(m.date)) + '</span></div>'
+        + (m.note ? '<div class="note">' + esc(m.note) + '</div>' : '')
         + paidLine
         + '<div class="run"><span>الرصيد بعد الحركة</span><b>' + (Number(m.balance) < 0 ? 'له ' : '') + fmt(m.balance) + ' دينار</b></div>'
         + '</div>';
