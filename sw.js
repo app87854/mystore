@@ -1,9 +1,21 @@
-const CACHE_NAME = 'mystore-shell-v26';
+const CACHE_NAME = 'mystore-shell-v27';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './js/util.js',
+  './js/db.js',
+  './js/state.js',
+  './js/ui.js',
+  './js/push.js',
+  './js/auth.js',
+  './js/data.js',
+  './js/render.js',
+  './js/images.js',
+  './js/custlink.js',
+  './js/actions.js',
+  './js/users.js',
   './manifest.webmanifest',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -77,8 +89,8 @@ self.addEventListener('fetch', event => {
   };
 
   // الصفحة: الشبكة أولاً (تصل التحديثات فوراً) والكاش احتياطاً دون اتصال
-  // ملفا الواجهة (app.js و styles.css) يُعاملان مثل الصفحة كي لا يبقى كود قديم مع HTML جديد
-  const isCode = /\/(app\.js|styles\.css)$/.test(url.pathname);
+  // ملفات الواجهة (app.js و styles.css ووحدات js/) تُعامل مثل الصفحة كي لا يبقى كود قديم مع HTML جديد
+  const isCode = /\/(app\.js|styles\.css|js\/[\w-]+\.js)$/.test(url.pathname);
   if (request.mode === 'navigate' || isCode) {
     event.respondWith(fetch(request).then(store).catch(() => caches.match(request).then(c => c || (isCode ? Response.error() : caches.match('./index.html')))));
     return;
