@@ -1,8 +1,8 @@
 # Database migrations
 
-For a fresh Supabase project, apply migrations `001` through `012` in numerical order, then `014_push_webhook_notify.sql`, `015_security_hardening.sql`, `016_push_all_admins.sql`, `017_customer_number.sql`, `018_allow_overpayment_credit.sql`, `019_fixes.sql`, and `020_revoke_trigger_function_execute.sql`. Migration `013_push_maintenance.sql` is optional and must not be applied without explicit review because it schedules deletion of push events and credit-alert records older than 30 days.
+For a fresh Supabase project, apply migrations `001` through `012` in numerical order, then `014_push_webhook_notify.sql`, `015_security_hardening.sql`, `016_push_all_admins.sql`, `017_customer_number.sql`, `018_allow_overpayment_credit.sql`, `019_fixes.sql`, `020_revoke_trigger_function_execute.sql`, `021_restrict_to_staff.sql`, and `022_customer_statement_link.sql`. Migration `013_push_maintenance.sql` is optional and must not be applied without explicit review because it schedules deletion of push events and credit-alert records older than 30 days. Migrations 021 and 022 are applied once; do not re-run 022 on a database that already has `customer_access_tokens` (its `create table` has no `if not exists`).
 
-For an existing project at migration 010, the production sequence is 011, 012, 014, 015, 016, 017, 018, 019, and 020. Migration 011 uses `Africa/Tripoli`; review its warning about historical `disbursement` rows before applying it to other databases. No such historical rows were present in the pre-011 production check.
+For an existing project at migration 010, the production sequence is 011, 012, 014, 015, 016, 017, 018, 019, 020, 021, and 022. Migration 011 uses `Africa/Tripoli`; review its warning about historical `disbursement` rows before applying it to other databases. No such historical rows were present in the pre-011 production check.
 
 ## Production status (2026-11-03)
 
@@ -21,3 +21,7 @@ Migrations 011, 012, 014, 015, 016, and 017 are applied. Migration 013 remains u
 The PWA is hosted at https://app87854.github.io/mystore/. Admins must opt in to notifications on each device. Notification text identifies the actor and invoice type only; it omits customer names and amounts. Keep `VAPID_PRIVATE_KEY` and `PUSH_WEBHOOK_SECRET` in server-side secrets only.
 
 The retry job processes at most 20 unprocessed events between two minutes and 24 hours old. The push retry/delete behavior for expired subscriptions remains enabled; no data-retention cleanup job is scheduled.
+
+## Production status (2026-12-15)
+
+Migrations 019 and 020 are applied. Migration 021 (`021_restrict_to_staff.sql`, applied 2026-12-13) restricts data access to approved staff (`is_staff()`: admin or seller); a fresh signup gets the `pending` role and sees nothing. Migration 022 (`022_customer_statement_link.sql`, applied 2026-12-14) adds the per-customer secret statement link: `customer_access_tokens` (SHA-256 hash only, one active link per customer, manual revoke, no automatic expiry) and `create_customer_token` / `revoke_customer_token` (staff only) / `get_customer_statement` (the only function `anon` may execute; returns name, balance, and movements including notes). The link is a bearer credential: whoever holds it sees that customer's statement, so treat it like a password and revoke/regenerate it if it leaks. `statement.html` is intentionally not in the service worker `APP_SHELL`: statement data is fetched with `cache: no-store`, so the page needs a network connection and shows nothing offline, by design.

@@ -34,10 +34,12 @@
 mystore/
 ├── index.html                 # هيكل الصفحة (HTML)
 ├── styles.css                 # تنسيقات الواجهة (CSS)
-├── app.js                     # منطق التطبيق (JavaScript)
+├── app.js                     # نقطة دخول تستورد وحدات js/
+├── js/                        # وحدات التطبيق (auth, data, render, actions, custlink…)
+├── statement.html             # كشف حساب العميل بالرابط السري (قراءة فقط)
 ├── stamp.png                  # ختم المحل (شفاف) — يظهر في كشف الحساب المطبوع
 ├── supabase/
-│   ├── migrations/            # ترحيلات قاعدة البيانات 001–020 (بالترتيب)
+│   ├── migrations/            # ترحيلات قاعدة البيانات 001–022 (بالترتيب)
 │   │   ├── 001_schema.sql
 │   │   ├── 002_users.sql
 │   │   ├── 003_debts.sql
@@ -88,9 +90,9 @@ mystore/
 9. `supabase/migrations/009_receipt_edit_void.sql` — تعديل وإلغاء التسديدات، تمييز الحركات المعدلة، وإعادة حساب الرصيد السالب
 10. `supabase/migrations/010_settlement_invoice.sql` — تحويل إيصال الصرف إلى فاتورة سداد دائنة تنقص من دين العميل
 
-الترحيلات `011` إلى `018` **مطبّقة** على الإنتاج (ما عدا `013` الاختياري)، والترحيلان `019_fixes.sql` و`020_revoke_trigger_function_execute.sql` **معلّقان** حتى تطبيقهما. التفاصيل وحالة كل ترحيل في `supabase/migrations/README.md`. ترحيل `017_customer_number.sql` يضيف رقمًا متسلسلًا ثابتًا ويُظهره في قائمة العملاء والملف وكشف الحساب. لا تطبق `013_push_maintenance.sql` دون مراجعته.
+الترحيلات `011` إلى `022` **مطبّقة** على الإنتاج (ما عدا `013` الاختياري)، ومنها `021_restrict_to_staff` (حصر الوصول بالطاقم المعتمد) و`022_customer_statement_link` (رابط كشف العميل السري). التفاصيل وحالة كل ترحيل في `supabase/migrations/README.md`. ترحيل `017_customer_number.sql` يضيف رقمًا متسلسلًا ثابتًا ويُظهره في قائمة العملاء والملف وكشف الحساب. لا تطبق `013_push_maintenance.sql` دون مراجعته.
 
-الملفات قابلة لإعادة التشغيل: تشغيل السلسلة كاملة على قاعدة قائمة لا يغيّر شيئاً. (هذا موثَّق — اختُبر على القاعدة الحيّة داخل معاملة أُلغيت.)
+الترحيلات تُنفَّذ مرة واحدة بالترتيب. لا تُعد تشغيل `022_customer_statement_link.sql` على قاعدة فيها جدول `customer_access_tokens` أصلًا، فإنشاء الجدول فيها بلا `if not exists` وسيفشل.
 
 ### 4. التحقق السريع
 
@@ -110,7 +112,7 @@ select * from public.store_stats limit 1;
 
 ## إعداد الواجهة
 
-في أعلى ملف `app.js` عدّل القيم:
+في ملف `js/util.js` عدّل القيم:
 
 ```js
 const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
@@ -200,7 +202,6 @@ supabase functions deploy user-admin
 ## التطوير المستقبلي (اختياري)
 
 - نقل النسخ الأرشيفية إلى مجلد `archive/`
-- فصل CSS/JS عن `index.html`
 - بحث وتصفية في قائمة العملاء
 - تصدير CSV لكشف الحساب
 - اختبارات للدوال الحساسة
