@@ -123,7 +123,7 @@ document.addEventListener('click', async e => {
     const note = $('#edit-invoice-note')?.value || '';
     const res = await openDialog({
       title: `تعديل الفاتورة #${v}`,
-      message: `تأكيد حفظ تعديل الفاتورة #${v} بقيمة ${fmt(m)}؟`,
+      message: `تأكيد حفظ تعديل الفاتورة #${v} بقيمة ${fmt(m, { oblique: true })}؟`,
       confirmText: 'حفظ التعديل'
     });
     if (!res) return;
@@ -155,7 +155,7 @@ document.addEventListener('click', async e => {
     const note = $('#edit-payment-note')?.value || '';
     const res = await openDialog({
       title: `تعديل التسديد #${v}`,
-      message: `تأكيد حفظ تعديل التسديد #${v} بقيمة ${fmt(m)}؟`,
+      message: `تأكيد حفظ تعديل التسديد #${v} بقيمة ${fmt(m, { oblique: true })}؟`,
       confirmText: 'حفظ التعديل'
     });
     if (!res) return;

@@ -254,7 +254,7 @@ export async function printReceipt(src, id){
     const blob = await toBlob(pg.c); pg.c.width = 0; pg.c.height = 0;
     await showImages([blob], `${c.name} - ${title} ${r.id}`, {
       phone,
-      text: `${STORE_NAME} — ${title} رقم ${r.id} بمبلغ ${fmt(isIn ? r.credit : r.debit)}`
+      text: `${STORE_NAME} — ${title} رقم ${r.id} بمبلغ ${fmt(isIn ? r.credit : r.debit, { oblique: true })}`
     });
   } catch (err) { toast('تعذّر تجهيز الإيصال: ' + (err?.message || err), false); }
 }

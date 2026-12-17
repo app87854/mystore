@@ -50,7 +50,7 @@
   <div id="content" class="hidden">
     <div class="card bal">
       <div class="lbl" id="bal-lbl">الرصيد المستحق</div>
-      <div><span class="amt" id="bal-amt">0</span> <span class="cur">دينار</span></div>
+      <div><span class="amt" id="bal-amt">0</span> <span class="cur" id="bal-cur">دينار</span></div>
     </div>
     <h2>الحركات</h2>
     <div id="moves"></div>
@@ -65,7 +65,20 @@
   const SUPABASE_URL = 'https://xnadkvsvdcksbusvobnk.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_bIQuyBrBDrE8SdX-W8iP4g_PvPuz_us';
 
-  const fmt = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.abs(Number(n) || 0));
+  /* الدالة اللغوية نفسها في js/util.js حتى يتطابق كشف العميل مع شاشات المحل. */
+  const dinarWord = n => {
+    const v = Math.round(Math.abs(Number(n) || 0) * 100) / 100;
+    const r = Math.floor(v) % 100;
+    const hasFrac = v % 1 !== 0;
+    if (hasFrac) return 'دينار';
+    if (v === 2) return 'ديناران';
+    if (r === 2) return 'دينار';
+    if (r >= 3 && r <= 10) return 'دنانير';
+    if (r >= 11 && r <= 99) return 'دينارًا';
+    return 'دينار';
+  };
+  const fmtNum = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.abs(Number(n) || 0));
+  const fmt = n => fmtNum(n) + ' ' + dinarWord(n);
   const dt = d => new Date(d).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $ = id => document.getElementById(id);
@@ -87,7 +100,8 @@
     $('who').textContent = data.name || '';
     $('bal-lbl').textContent = bal > 0 ? 'الرصيد المستحق عليك' : bal < 0 ? 'رصيد لك عند المحل' : 'لا دين عليك';
     const amt = $('bal-amt');
-    amt.textContent = fmt(bal);
+    amt.textContent = fmtNum(bal);
+    $('bal-cur').textContent = dinarWord(bal);
     amt.className = 'amt' + (bal === 0 ? ' zero' : bal < 0 ? ' credit' : '');
 
     const moves = Array.isArray(data.movements) ? data.movements : [];
@@ -95,13 +109,13 @@
       const t = TYPES[m.type] || { label: 'حركة', sign: '', cls: '' };
       const paid = Number(m.paid) || 0, total = Number(m.amount) || 0;
       const paidLine = (m.type === 'invoice' && paid > 0)
-        ? '<div class="paid">مدفوع منها ' + fmt(paid) + ' دينار · المتبقي ' + fmt(total - paid) + ' دينار</div>' : '';
+        ? '<div class="paid">مدفوع منها ' + fmt(paid) + ' · المتبقي ' + fmt(total - paid) + '</div>' : '';
       return '<div class="tx">'
-        + '<div class="t1"><span>' + t.label + '</span><span class="a ' + t.cls + '">' + t.sign + ' ' + fmt(total) + ' دينار</span></div>'
+        + '<div class="t1"><span>' + t.label + '</span><span class="a ' + t.cls + '">' + t.sign + ' ' + fmt(total) + '</span></div>'
         + '<div class="t2"><span>' + esc(dt(m.date)) + '</span></div>'
         + (m.note ? '<div class="note">' + esc(m.note) + '</div>' : '')
         + paidLine
-        + '<div class="run"><span>الرصيد بعد الحركة</span><b>' + (Number(m.balance) < 0 ? 'له ' : '') + fmt(m.balance) + ' دينار</b></div>'
+        + '<div class="run"><span>الرصيد بعد الحركة</span><b>' + (Number(m.balance) < 0 ? 'له ' : '') + fmt(m.balance) + '</b></div>'
         + '</div>';
     }).join('') : '<div class="card state">لا توجد حركات بعد.</div>';
 
