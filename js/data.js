@@ -4,7 +4,7 @@ import { refreshPushSettings } from './push.js';
 import { feedQueries, render, renderCustomerDetail } from './render.js';
 import { TX, TX_INV, TX_PAY } from './state.js';
 import { goTo, toast } from './ui.js';
-import { $, coll } from './util.js';
+import { $, coll, timeoutSignal } from './util.js';
 
 /* ============ التحميل والمزامنة ============ */
 export const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -24,7 +24,14 @@ export async function load(){
         if (attempt < 2) await wait(500 * (attempt + 1));
       }
     }
-    if (lastError) toast('تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة', false);
+    if (lastError){
+      toast('تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة', false);
+      // أوقف هياكل التحميل حتى لا تنبض بلا نهاية عند فشل التحميل الأول
+      for (const sel of ['#kpi', '#recent-tx', '#customers']){
+        const el = $(sel);
+        if (el?.querySelector('.skel')) el.innerHTML = '<div class="empty">تعذّر التحميل. تحقق من الإنترنت ثم أعد المحاولة.</div>';
+      }
+    }
   } finally {
     S.loading = false;
     if (S.dirty) { S.dirty = false; load(); }
@@ -34,10 +41,10 @@ export async function loadNow(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return;
   const [c, i, y, me, s] = await Promise.all([
-    sb.from('customer_balances').select('*').order('name'),
+    sb.from('customer_balances').select('id,name,customer_no,debt,credit_limit,phone').order('name').abortSignal(timeoutSignal(15000)),
     ...feedQueries(),
-    sb.from('profiles').select('name,role').eq('id', session.user.id).maybeSingle(),
-    sb.from('store_stats').select('*').single()
+    sb.from('profiles').select('name,role').eq('id', session.user.id).maybeSingle().abortSignal(timeoutSignal(15000)),
+    sb.from('store_stats').select('total_debt,customers_count,total_paid,today_debt,today_paid,total_invoiced,total_disbursed').single().abortSignal(timeoutSignal(15000))
   ]);
   const err = c.error || i.error || y.error || me.error || s.error;
   if (err) throw err;
@@ -73,7 +80,8 @@ export async function fetchAll(table, cols, customerId){
       .select(cols, { count: 'exact' })
       .eq('customer_id', customerId)
       .order('created_at',{ascending:true}).order('id',{ascending:true})
-      .range(from, from + PAGE - 1);
+      .range(from, from + PAGE - 1)
+      .abortSignal(timeoutSignal(20000));
     if (error) throw error;
     if (c != null) count = c;
     out.push(...(data || []));
@@ -131,8 +139,11 @@ export function buildStatement(invRows, payRows){
 }
 
 export const txSeq = {};   // رقم أحدث طلب لكل عميل: الرد الأقدم لا يستبدل كشفاً أحدث
+// لا منع تكرار هنا عمداً: تحديث يصل أثناء تحميل الكشف يجب أن يُجلب من جديد،
+// وtxSeq وحده يكفي لتجاهل الرد الأقدم إن وصل بعد الأحدث.
 export async function loadTx(id){
-  const key = String(id), seq = txSeq[key] = (txSeq[key] || 0) + 1;
+  const key = String(id);
+  const seq = txSeq[key] = (txSeq[key] || 0) + 1;
   try {
     const [i, y] = await Promise.all([
       fetchAll('invoices', TX_INV, id),
@@ -143,11 +154,16 @@ export async function loadTx(id){
     TX[String(id)] = { st: buildStatement(i.rows, y.rows), inv: i.rows, pay: y.rows };
   } catch (e){
     if (txSeq[key] !== seq) return;
-    return toast('تعذّر تحميل كشف الحساب: ' + (e.message || e), false);
+    toast('تعذّر تحميل كشف الحساب: ' + (e.message || e), false);
+    // أوقف هيكل التحميل إن لم يكن عندنا كشف سابق نعرضه
+    if (!TX[key] && String(S.detailCustomerId) === key)
+      $('#customer-tx').innerHTML = '<div class="empty">تعذّر تحميل كشف الحساب. تحقق من الإنترنت ثم أعد المحاولة.</div>';
+    return;
   }
   if (String(S.detailCustomerId) === String(id)) renderCustomerDetail(id);
 }
 export function openCustomer(id){
+  if (S.txShown) delete S.txShown[id];   // حد العرض يعود إلى 60 عند فتح ملف العميل
   history.pushState({ screen: 'customer' }, '');
   S.detailCustomerId = id;
   renderCustomerDetail(id);

@@ -4,7 +4,7 @@ import { sb } from './db.js';
 import { closeInvoice, customerNoLabel } from './render.js';
 import { TX, TX_INV, TX_PAY } from './state.js';
 import { closeDialog, toast } from './ui.js';
-import { $, STORE_NAME, dt, esc, fmt } from './util.js';
+import { $, STORE_NAME, dt, esc, fmt, timeoutSignal } from './util.js';
 
 /* ============ حفظ كشف الحساب والإيصالات كصور ============ */
 export const IMG_W = 800, IMG_H = 1130, IMG_SC = 1.5, IMG_FONT = 'Cairo, Tahoma, Arial, sans-serif';
@@ -159,7 +159,7 @@ export async function printStatement(customerId, btn, full = false){
   if (btn) { btn.disabled = true; btn.textContent = 'جارٍ التجهيز…'; }
   try {
     const [cRes, iRes, yRes] = await Promise.all([
-      sb.from('customers').select('id,name,phone,customer_no').eq('id', customerId).single(),
+      sb.from('customers').select('id,name,phone,customer_no').eq('id', customerId).single().abortSignal(timeoutSignal(15000)),
       fetchAll('invoices', TX_INV, customerId), fetchAll('payments', TX_PAY, customerId)
     ]);
     if (cRes.error) return toast('تعذّر تجهيز كشف الحساب: ' + (cRes.error.message || 'خطأ غير معروف'), false);
@@ -239,7 +239,7 @@ export async function printReceipt(src, id){
   if (!c || !r || r.voided) return toast('تعذّر تجهيز الإيصال', false);
   try {
     let phone = c.phone || '';
-    if (!phone){ try { const { data } = await sb.from('customers').select('phone').eq('id', cid).maybeSingle(); phone = data?.phone || ''; } catch {} }
+    if (!phone){ try { const { data } = await sb.from('customers').select('phone').eq('id', cid).maybeSingle().abortSignal(timeoutSignal(15000)); phone = data?.phone || ''; } catch {} }
     if (document.fonts?.ready) await document.fonts.ready;
     const stamp = await loadStamp(), isIn = r.src === 'pay' || r.type === 'settlement';
     const title = r.type === 'settlement' ? 'فاتورة سداد' : r.src === 'pay' ? 'إيصال قبض' : 'فاتورة دين';

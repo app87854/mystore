@@ -2,7 +2,7 @@ import { S } from './state.js';
 import { sb } from './db.js';
 import { waNumber } from './images.js';
 import { openDialog, toast } from './ui.js';
-import { $, dt, esc, num } from './util.js';
+import { $, dt, esc, num, timeoutSignal } from './util.js';
 
 /* ============ رابط العميل السري (كشف حساب للقراءة فقط) ============ */
 export const custLinkUrl = token => new URL('statement.html', location.href).href + '#' + token;
@@ -18,7 +18,7 @@ export async function renderCustLink(c){
   box.innerHTML = '<div class="card" style="margin:12px 0"><b>رابط العميل</b><div class="hint">جارٍ التحقق…</div></div>';
   const { data, error } = await sb.from('customer_access_tokens')
     .select('created_at,last_used_at')
-    .eq('customer_id', c.id).is('revoked_at', null).maybeSingle();
+    .eq('customer_id', c.id).is('revoked_at', null).maybeSingle().abortSignal(timeoutSignal(15000));
   if (S.detailCustomerId !== c.id) return;               // غادر المستخدم الملف أثناء الجلب
   if (error){ box.innerHTML = '<div class="card" style="margin:12px 0"><b>رابط العميل</b><div class="hint">تعذّر التحقق من الرابط</div></div>'; return; }
   const status = data

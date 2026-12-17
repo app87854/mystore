@@ -11,6 +11,8 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
 <title>سجل الديون</title>
+<link rel="preconnect" href="https://xnadkvsvdcksbusvobnk.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -37,7 +39,7 @@
     <!-- ==== شاشة 1: الإحصائيات ==== -->
     <section id="screen-stats" class="screen">
       
-      <div class="kpi" id="kpi"></div>
+      <div class="kpi" id="kpi"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
       <div class="card debt-chart-card">
         <div class="debt-chart-heading">
           <div><h2>توزيع ديون العملاء</h2><p class="hint">حصة كل عميل من إجمالي الديون الحالية</p></div>
@@ -80,7 +82,7 @@
           <label>تاريخ محدد<input id="feed-date" type="date"></label>
         </div>
         <div class="hint" id="feed-summary"></div>
-        <div class="tx-list" id="recent-tx"></div>
+        <div class="tx-list" id="recent-tx"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
       </div>
     </section>
 
@@ -136,7 +138,7 @@
         </div>
         <input id="customer-search" type="search" placeholder="ابحث باسم العميل أو رقمه" autocomplete="off" aria-label="بحث عن عميل">
       </div>
-      <div class="cust-list stack" id="customers"></div>
+      <div class="cust-list stack" id="customers"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     </section>
 
 
@@ -220,7 +222,7 @@
 </div>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

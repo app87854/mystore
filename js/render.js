@@ -5,7 +5,7 @@ import { sb } from './db.js';
 import { txCardHTML } from './images.js';
 import { TX } from './state.js';
 import { leaveCustomer, toast } from './ui.js';
-import { $, coll, dt, esc, fmt } from './util.js';
+import { $, coll, dt, esc, fmt, timeoutSignal } from './util.js';
 
 /* ============ الرسم ============ */
 export function render(){
@@ -167,7 +167,7 @@ export function feedQueries(){
   let qi = sb.from('invoices').select('id,total,note,kind,created_at,voided_at,void_reason,edited_at,customer_id,customers(name),profiles!invoices_created_by_fkey(name)').order('id',{ascending:false}).limit(200);
   let qp = sb.from('payments').select('id,amount,note,created_at,voided_at,void_reason,edited_at,customer_id,customers(name),profiles!payments_created_by_fkey(name)').order('id',{ascending:false}).limit(200);
   for (const f of [q => fc ? q.eq('customer_id', fc) : q, q => from ? q.gte('created_at', from.toISOString()) : q, q => to ? q.lt('created_at', to.toISOString()) : q]) { qi = f(qi); qp = f(qp); }
-  return [qi, qp];
+  return [qi.abortSignal(timeoutSignal(15000)), qp.abortSignal(timeoutSignal(15000))];
 }
 export function renderFeed(){
   const box = $('#recent-tx');
@@ -190,13 +190,20 @@ export function renderFeed(){
    .sort((a, b) => new Date(b.d) - new Date(a.d));
   const summary = $('#feed-summary');
   if (summary) summary.textContent = `عدد الحركات المعروضة: ${rows.length} (حتى 200 لكل نوع) · ${from ? (to ? 'التاريخ المحدد' : 'من ' + from.toLocaleDateString('ar')) : 'كل التواريخ'}`;
-  box.innerHTML = rows.length ? rows.map(r => txCardHTML(r)).join('') : '<div class="empty">لا توجد حركات مطابقة.</div>';
+  // عرض تدريجي: أول 50 بطاقة ثم «عرض المزيد» حتى لا تُرسم مئات البطاقات دفعة واحدة
+  const shown = Math.min(rows.length, S.feedShown || 50);
+  box.innerHTML = rows.length
+    ? rows.slice(0, shown).map(r => txCardHTML(r)).join('') +
+      (rows.length > shown ? `<button class="btn alt" id="feed-more" style="width:100%">عرض المزيد (${rows.length - shown} متبقية)</button>` : '')
+    : '<div class="empty">لا توجد حركات مطابقة.</div>';
+  const more = $('#feed-more');
+  if (more) more.onclick = () => { S.feedShown = shown + 50; renderFeed(); };
 }
 
-$('#feed-type').onchange = renderFeed;
-$('#feed-customer').onchange = load;
-$('#feed-days').onchange = () => { if ($('#feed-days').value !== '0') $('#feed-date').value = ''; load(); };
-$('#feed-date').onchange = () => { if ($('#feed-date').value) $('#feed-days').value = '0'; load(); };
+$('#feed-type').onchange = () => { S.feedShown = 50; renderFeed(); };
+$('#feed-customer').onchange = () => { S.feedShown = 50; load(); };
+$('#feed-days').onchange = () => { S.feedShown = 50; if ($('#feed-days').value !== '0') $('#feed-date').value = ''; load(); };
+$('#feed-date').onchange = () => { S.feedShown = 50; if ($('#feed-date').value) $('#feed-days').value = '0'; load(); };
 
 export function findInvoice(id){
   const fromFeed = S.I.find(x => String(x.id) === String(id));
@@ -336,19 +343,28 @@ export function hint(){
   h.textContent = `${balanceText} · حد الائتمان ${lim > 0 ? fmt(lim) : 'بلا حد'}` + (lim > 0 ? ` · المتاح ${fmt(lim - debt)}` : '');
 }
 $('#inv-customer-search').addEventListener('focus', () => { S.customerOptionsOpen = true; renderCustomerOptions(); });
+let invSearchTimer = null;
+// إن كان تحديث البحث مؤجلاً (debounce) نفّذه فوراً قبل الاختيار حتى لا نختار من قائمة سابقة
+const flushInvSearch = () => {
+  if (!invSearchTimer) return;
+  clearTimeout(invSearchTimer); invSearchTimer = null; renderCustomerOptions();
+};
 $('#inv-customer-search').addEventListener('input', () => {
-  $('#inv-customer').value = ''; hint(); S.customerOptionsOpen = true; renderCustomerOptions();
+  $('#inv-customer').value = ''; hint(); S.customerOptionsOpen = true;
+  clearTimeout(invSearchTimer);
+  invSearchTimer = setTimeout(() => { invSearchTimer = null; renderCustomerOptions(); }, 120);
 });
 $('#inv-customer-search').addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.customerOptionsOpen){ e.preventDefault(); closeCustomerOptions(); return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
-    e.preventDefault();
+    e.preventDefault(); flushInvSearch();
     if (!S.customerOptionsOpen){ S.customerOptionsOpen = true; renderCustomerOptions(); }
     const options = $('#inv-customer-options').querySelectorAll('[data-customer-option]');
     if (options.length) activateCustomerOption(S.customerActiveIndex < 0 ? (e.key === 'ArrowDown' ? 0 : options.length - 1) : S.customerActiveIndex + (e.key === 'ArrowDown' ? 1 : -1));
     return;
   }
   if (e.key === 'Enter' && S.customerOptionsOpen){
+    flushInvSearch();
     const options = [...$('#inv-customer-options').querySelectorAll('[data-customer-option]')];
     const choice = S.customerActiveIndex >= 0 ? options[S.customerActiveIndex] : ($('#inv-customer-search').value.trim() ? options[0] : null);
     if (choice){ e.preventDefault(); chooseInvoiceCustomer(choice.dataset.customerOption); }
@@ -398,7 +414,8 @@ export function renderCustomersList(){
     : (query ? '<div class="empty">لا يوجد عميل مطابق للبحث.</div>' : '<div class="empty">لا يوجد عملاء. أضف أول عميل من شاشة «فاتورة جديدة».</div>');
 }
 
-$('#customer-search').oninput = renderCustomersList;
+let custSearchTimer;
+$('#customer-search').oninput = () => { clearTimeout(custSearchTimer); custSearchTimer = setTimeout(renderCustomersList, 120); };
 $('#customer-sort').addEventListener('click', () => {
   const button = $('#customer-sort');
   const debtFirst = button.dataset.mode !== 'debt-desc';
@@ -438,11 +455,13 @@ export function renderCustomerDetail(id){
   // الكشف يُقرأ من الجلب المنفصل؛ لا يُعرض إلا كاملاً حتى لا يخطئ الرصيد
   const src = TX[String(id)];
   if (!src) {
-    $('#customer-tx').innerHTML = '<div class="empty">جارٍ تحميل كشف الحساب…</div>';
+    $('#customer-tx').innerHTML = '<div class="skel" aria-label="جارٍ تحميل كشف الحساب"></div><div class="skel"></div><div class="skel"></div>';
     return;
   }
 
-  $('#customer-tx').innerHTML = src.st.rows.length ? [...src.st.rows].reverse().map(r => {
+  const allRows = [...src.st.rows].reverse();
+  const txShown = Math.min(allRows.length, S.txShown?.[id] || 60);
+  $('#customer-tx').innerHTML = src.st.rows.length ? allRows.slice(0, txShown).map(r => {
     const amt = r.type === 'pay' || r.type === 'settlement'
       ? `<span style="color:var(--ok)">− ${fmt(r.credit)}</span>`
       : r.voided ? `<span class="hint"><s style="margin-inline-end:4px">${fmt(r.rawAmt)}</s>${r.src === 'pay' ? 'ملغى' : 'ملغاة'}</span>` : `<span style="color:var(--bad)">+ ${fmt(r.debit)}</span>`;
@@ -460,6 +479,8 @@ export function renderCustomerDetail(id){
         ${r.src === 'inv' && !r.voided ? `<button class="btn del sm" data-void="${r.id}">إلغاء الفاتورة</button>` : ''}
       </div>` : ''}
     </div>`;
-  }).join('')
+  }).join('') + (allRows.length > txShown ? `<button class="btn alt" id="tx-more" style="width:100%">عرض المزيد (${allRows.length - txShown} متبقية)</button>` : '')
     : '<div class="empty">لا توجد حركات لهذا العميل.</div>';
+  const txMore = $('#tx-more');
+  if (txMore) txMore.onclick = () => { (S.txShown ??= {})[id] = txShown + 60; renderCustomerDetail(id); };
 }
