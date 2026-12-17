@@ -188,22 +188,38 @@ export function renderFeed(){
   ].filter(r => (!customer || r.cid === customer) &&
     (!type || (type === 'payment' ? r.src === 'pay' : type === 'invoice' ? r.kind === 'invoice' : type === 'disbursement' ? r.kind === 'disbursement' : true)) && inRange(r.d))
    .sort((a, b) => new Date(b.d) - new Date(a.d));
+  // افتراضيًا (بلا فترة ولا تاريخ محدد) تُعرض حركات اليوم فقط، والسابقة عند «عرض المزيد»
+  // بدفعات 50. أما اختيار فترة أو تاريخ فيعرض نتيجة الفلتر كما هي بدفعات 50.
+  const todayMode = !$('#feed-date')?.value && !(Number($('#feed-days')?.value) > 0);
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(todayStart); tomorrow.setDate(tomorrow.getDate() + 1);
+  const todayCount = todayMode ? rows.filter(r => { const d = new Date(r.d); return d >= todayStart && d < tomorrow; }).length : 0;
+  const shown = todayMode
+    ? Math.min(rows.length, todayCount + (S.feedOlderShown || 0))
+    : Math.min(rows.length, S.feedShown || 50);
   const summary = $('#feed-summary');
-  if (summary) summary.textContent = `عدد الحركات المعروضة: ${rows.length} (حتى 200 لكل نوع) · ${from ? (to ? 'التاريخ المحدد' : 'من ' + from.toLocaleDateString('ar')) : 'كل التواريخ'}`;
-  // عرض تدريجي: أول 50 بطاقة ثم «عرض المزيد» حتى لا تُرسم مئات البطاقات دفعة واحدة
-  const shown = Math.min(rows.length, S.feedShown || 50);
+  if (summary) summary.textContent = todayMode
+    ? `حركات اليوم: ${todayCount} · المعروض: ${shown} من ${rows.length} (حتى 200 لكل نوع)`
+    : `عدد الحركات المعروضة: ${rows.length} (حتى 200 لكل نوع) · ${from ? (to ? 'التاريخ المحدد' : 'من ' + from.toLocaleDateString('ar')) : 'كل التواريخ'}`;
+  const moreBtn = rows.length > shown
+    ? `<button class="btn alt" id="feed-more" style="width:100%">عرض المزيد (${rows.length - shown} متبقية${todayMode ? ' من الحركات السابقة' : ''})</button>` : '';
   box.innerHTML = rows.length
-    ? rows.slice(0, shown).map(r => txCardHTML(r)).join('') +
-      (rows.length > shown ? `<button class="btn alt" id="feed-more" style="width:100%">عرض المزيد (${rows.length - shown} متبقية)</button>` : '')
+    ? (todayMode && !todayCount && !shown ? '<div class="empty">لا توجد حركات اليوم.</div>' : '') +
+      rows.slice(0, shown).map(r => txCardHTML(r)).join('') + moreBtn
     : '<div class="empty">لا توجد حركات مطابقة.</div>';
   const more = $('#feed-more');
-  if (more) more.onclick = () => { S.feedShown = shown + 50; renderFeed(); };
+  if (more) more.onclick = () => {
+    if (todayMode) S.feedOlderShown = (S.feedOlderShown || 0) + 50;
+    else S.feedShown = shown + 50;
+    renderFeed();
+  };
 }
 
-$('#feed-type').onchange = () => { S.feedShown = 50; renderFeed(); };
-$('#feed-customer').onchange = () => { S.feedShown = 50; load(); };
-$('#feed-days').onchange = () => { S.feedShown = 50; if ($('#feed-days').value !== '0') $('#feed-date').value = ''; load(); };
-$('#feed-date').onchange = () => { S.feedShown = 50; if ($('#feed-date').value) $('#feed-days').value = '0'; load(); };
+const resetFeedShown = () => { S.feedShown = 50; S.feedOlderShown = 0; };
+$('#feed-type').onchange = () => { resetFeedShown(); renderFeed(); };
+$('#feed-customer').onchange = () => { resetFeedShown(); load(); };
+$('#feed-days').onchange = () => { resetFeedShown(); if ($('#feed-days').value !== '0') $('#feed-date').value = ''; load(); };
+$('#feed-date').onchange = () => { resetFeedShown(); if ($('#feed-date').value) $('#feed-days').value = '0'; load(); };
 
 export function findInvoice(id){
   const fromFeed = S.I.find(x => String(x.id) === String(id));
@@ -396,7 +412,9 @@ export function renderCustomersList(){
     }
     return numberDiff || coll.compare(a.name || '', b.name || '');
   });
-  $('#customers').innerHTML = visible.length ? visible.map(c => {
+  // عرض تدريجي: أول 10 عملاء ثم «عرض المزيد» بدفعات 10 لتخفيف الرسم
+  const custShown = Math.min(visible.length, S.custShown || 10);
+  $('#customers').innerHTML = visible.length ? visible.slice(0, custShown).map(c => {
     const debt = Number(c.debt), no = customerNoLabel(c);
     const balanceClass = debt > 0 ? 'debt' : debt < 0 ? 'credit' : 'ok';
     const balanceText = fmt(debt);
@@ -410,12 +428,14 @@ export function renderCustomersList(){
         <span>اضغط للعرض</span><span class="arrow">‹</span>
       </div>
     </div>`;
-  }).join('')
+  }).join('') + (visible.length > custShown ? `<button class="btn alt" id="customers-more" style="width:100%">عرض المزيد (${visible.length - custShown} متبقٍ)</button>` : '')
     : (query ? '<div class="empty">لا يوجد عميل مطابق للبحث.</div>' : '<div class="empty">لا يوجد عملاء. أضف أول عميل من شاشة «فاتورة جديدة».</div>');
+  const custMore = $('#customers-more');
+  if (custMore) custMore.onclick = () => { S.custShown = custShown + 10; renderCustomersList(); };
 }
 
 let custSearchTimer;
-$('#customer-search').oninput = () => { clearTimeout(custSearchTimer); custSearchTimer = setTimeout(renderCustomersList, 120); };
+$('#customer-search').oninput = () => { S.custShown = 10; clearTimeout(custSearchTimer); custSearchTimer = setTimeout(renderCustomersList, 120); };
 $('#customer-sort').addEventListener('click', () => {
   const button = $('#customer-sort');
   const debtFirst = button.dataset.mode !== 'debt-desc';
@@ -425,6 +445,7 @@ $('#customer-sort').addEventListener('click', () => {
     ? 'الترتيب الحالي: أعلى رصيد دين. اضغط للتبديل إلى الرقم التسلسلي'
     : 'الترتيب الحالي: الرقم التسلسلي. اضغط للتبديل إلى أعلى رصيد دين');
   $('#customer-sort-label').textContent = debtFirst ? 'أعلى دين' : 'الرقم';
+  S.custShown = 10;
   renderCustomersList();
 });
 
