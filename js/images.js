@@ -176,7 +176,7 @@ export async function printStatement(customerId, btn, full = false){
     const PX = 90, PW = IMG_W - PX * 2, RX = PX + PW - 40, LX = PX + 40, BOTTOM = IMG_H - 70;
     const probe = newCanvas(10).x;
     const titleLines = r => wrapText(probe, r.title + (r.note ? ' — ' + r.note : ''), 360, `400 25px ${IMG_FONT}`, 2);
-    const rowHeight = r => 36 * titleLines(r).length + 50;
+    const rowHeight = r => 32 * titleLines(r).length + 42;
     const headHeight = first => first ? 392 : 196;
     let total = 1, estimateY = headHeight(true);
     if (!st.rows.length) estimateY += 70;
@@ -224,9 +224,9 @@ export async function printStatement(customerId, btn, full = false){
       if (y + rh > BOTTOM) await begin(false);
       const col = r.voided ? '#9ca3af' : '#141414', isIn = r.type === 'pay' || r.type === 'settlement';
       const val = r.voided || r.type === 'opening' ? '—' : isIn ? '− ' + fmt(r.credit) : '+ ' + fmt(r.debit);
-      lines.forEach((s, k) => T(x, s, RX, y + k * 36, { s: 25, col }));
+      lines.forEach((s, k) => T(x, s, RX, y + k * 32, { s: 23, col }));
       T(x, val, LX, y, { w: 800, s: 25, col: r.voided || r.type === 'opening' ? col : isIn ? p.ok : p.bad, al: 'left' });
-      const metaY = y + 36 * lines.length;
+      const metaY = y + 32 * lines.length;
       T(x, `${tripoliDate(r.d, true)} - البائع: ${r.by || '—'}`, RX, metaY, { s: 20, col: '#828282' });
       T(x, fmt(r.balance), LX, metaY, { s: 21, col: '#6e6e6e', al: 'left' });
       y += rh;
