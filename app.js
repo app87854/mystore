@@ -13,7 +13,13 @@ import './js/actions.js';
 import './js/users.js';
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  /* تحديث تلقائي: عند تفعيل نسخة جديدة يعاد التحميل مرة واحدة لتصل الواجهة الجديدة فورًا */
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js')
+    .then(reg => reg.update()).catch(() => {}));
 }
 
 document.title = STORE_NAME;
