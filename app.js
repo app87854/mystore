@@ -15,11 +15,15 @@ import './js/users.js';
 if ('serviceWorker' in navigator) {
   /* تحديث تلقائي: عند تفعيل نسخة جديدة يعاد التحميل مرة واحدة لتصل الواجهة الجديدة فورًا */
   let reloaded = false;
+  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return; reloaded = true; location.reload();
+    if (reloaded || !hadController) return; reloaded = true; location.reload();
   });
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-    .then(reg => reg.update()).catch(() => {}));
+    .then(reg => {
+      reg.update();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {}));
 }
 
 document.title = STORE_NAME;

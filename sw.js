@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mystore-shell-v38';
+const CACHE_NAME = 'mystore-shell-v39';
 const APP_SHELL = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const APP_SHELL = [
   './js/actions.js',
   './js/users.js',
   './manifest.webmanifest',
+  './statement.html',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/icon-maskable-192.png',
@@ -25,7 +26,7 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => Promise.allSettled(APP_SHELL.map(u => cache.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -92,7 +93,9 @@ self.addEventListener('fetch', event => {
   // ملفات الواجهة (app.js و styles.css ووحدات js/) تُعامل مثل الصفحة كي لا يبقى كود قديم مع HTML جديد
   const isCode = /\/(app\.js|styles\.css|js\/[\w-]+\.js)$/.test(url.pathname);
   if (request.mode === 'navigate' || isCode) {
-    event.respondWith(fetch(request, { cache: 'no-cache' }).then(store).catch(() => caches.match(request).then(c => c || (isCode ? Response.error() : caches.match('./index.html')))));
+    event.respondWith(fetch(request, { cache: 'no-cache' })
+      .then(res => res.ok ? store(res) : caches.match(request).then(c => c || res))
+      .catch(() => caches.match(request).then(c => c || (isCode ? Response.error() : caches.match('./index.html')))));
     return;
   }
   // بقية الملفات الثابتة: الكاش أولاً، ولا تُخزَّن الردود الفاشلة
