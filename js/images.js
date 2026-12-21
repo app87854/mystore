@@ -12,7 +12,7 @@ export const cssv = n => getComputedStyle(document.documentElement).getPropertyV
 export const palette = () => ({ main: cssv('--main') || '#0f5c4d', bad: cssv('--bad') || '#b3261e', ok: cssv('--ok') || '#166534', line: cssv('--line') || '#d9dfdc' });
 export const tripoliDate = (d, dateOnly = false) => dateOnly
   ? new Date(d).toLocaleDateString('ar', { timeZone: 'Africa/Tripoli' })
-  : new Date(d).toLocaleString('ar', { timeZone: 'Africa/Tripoli' });
+  : new Date(d).toLocaleString('ar', { timeZone: 'Africa/Tripoli', hourCycle: 'h23' });
 export function newCanvas(h){
   const c = document.createElement('canvas'); c.width = IMG_W * IMG_SC; c.height = h * IMG_SC;
   const x = c.getContext('2d');
@@ -177,7 +177,7 @@ export async function printStatement(customerId, btn, full = false){
     const probe = newCanvas(10).x;
     const titleLines = r => wrapText(probe, r.title + (r.note ? ' — ' + r.note : ''), 360, `400 25px ${IMG_FONT}`, 2);
     const rowHeight = r => 32 * titleLines(r).length + 42;
-    const headHeight = first => first ? 392 : 196;
+    const headHeight = first => first ? 518 : 350;
     let total = 1, estimateY = headHeight(true);
     if (!st.rows.length) estimateY += 70;
     for (const r of st.rows){
