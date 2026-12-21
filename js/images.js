@@ -139,15 +139,15 @@ export async function showImages(blobs, name, { phone = '', text = '' } = {}){
   $('#img-modal').classList.remove('hidden');
 }
 
-/* يبدأ الكشف المختصر بعد آخر حركة دائنة أغلقت الدين؛ لا يغيّر هذا الحساب الأصلي أو بياناته. */
+/* يبدأ الكشف المختصر بعد آخر دفعة مهما كان الرصيد؛ لا يغيّر هذا الحساب الأصلي أو بياناته. */
 export function sinceSettlement(st){
   let cut = -1;
-  st.rows.forEach((r, i) => { if (!r.voided && r.credit > 0 && r.balance <= 0) cut = i; });
+  st.rows.forEach((r, i) => { if (!r.voided && r.credit > 0) cut = i; });
   if (cut < 0) return { ...st, periodStart: null };
   const settlement = st.rows[cut];
   const opening = {
     src: 'opening', id: null, d: settlement.d, voided: false, edited: false,
-    type: 'opening', title: 'رصيد مرحّل بعد آخر تسوية', note: null, by: '—',
+    type: 'opening', title: 'رصيد مرحّل بعد آخر دفعة', note: null, by: '—',
     debit: 0, credit: 0, balance: settlement.balance
   };
   return { ...st, rows: [opening, ...st.rows.slice(cut + 1)], periodStart: settlement.d };
@@ -167,7 +167,7 @@ export async function printStatement(customerId, btn, full = false){
     if (!iRes.complete || !yRes.complete) return toast('تعذّر جلب كشف الحساب كاملاً — لم تُنشأ الصور', false);
     const completeStatement = buildStatement(iRes.rows, yRes.rows);
     const st = full ? completeStatement : sinceSettlement(completeStatement);
-    const reportTitle = full ? 'كشف حساب كامل' : st.periodStart ? 'كشف حساب منذ آخر تسوية' : 'كشف حساب عميل';
+    const reportTitle = full ? 'كشف حساب كامل' : st.periodStart ? 'كشف حساب منذ آخر دفعة' : 'كشف حساب عميل';
     const customer = cRes.data;
     const customerLabel = [customer.name, customerNoLabel(customer)].filter(Boolean).join(' ');
     const p = palette();
