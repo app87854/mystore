@@ -167,60 +167,83 @@ export async function printStatement(customerId, btn, full = false){
     if (!iRes.complete || !yRes.complete) return toast('تعذّر جلب كشف الحساب كاملاً — لم تُنشأ الصور', false);
     const completeStatement = buildStatement(iRes.rows, yRes.rows);
     const st = full ? completeStatement : sinceSettlement(completeStatement);
-    const reportTitle = full ? 'كشف حساب كامل' : st.periodStart ? 'كشف حساب منذ آخر تسوية' : 'كشف حساب';
+    const reportTitle = full ? 'كشف حساب كامل' : st.periodStart ? 'كشف حساب منذ آخر تسوية' : 'كشف حساب عميل';
     const customer = cRes.data;
     const customerLabel = [customer.name, customerNoLabel(customer)].filter(Boolean).join(' ');
     const p = palette();
     if (document.fonts?.ready) await document.fonts.ready;
-    const stamp = await loadStamp(), cols = [290, 120, 100, 110, 132];
-    const probe = newCanvas(10).x, noteFont = `400 14px ${IMG_FONT}`;
-    const rowHeight = r => Math.max(36, wrapText(probe, r.title + (r.note ? ' — ' + r.note : ''), cols[0] - 14, noteFont, 3).length * 20 + 16);
-    let total = 1, estimateY = 282;
-    if (!st.rows.length) estimateY += 60;
+    /* شكل إيصال نقطة بيع: ورقة ضيقة بحافة مسننة وخطوط متقطعة وباركود */
+    const PX = 90, PW = IMG_W - PX * 2, RX = PX + PW - 40, LX = PX + 40, BOTTOM = IMG_H - 70;
+    const probe = newCanvas(10).x;
+    const titleLines = r => wrapText(probe, r.title + (r.note ? ' — ' + r.note : ''), 360, `400 25px ${IMG_FONT}`, 2);
+    const rowHeight = r => 36 * titleLines(r).length + 50;
+    const headHeight = first => first ? 392 : 196;
+    let total = 1, estimateY = headHeight(true);
+    if (!st.rows.length) estimateY += 70;
     for (const r of st.rows){
       const rh = rowHeight(r);
-      if (estimateY + rh > IMG_H - 50){ total++; estimateY = 154; }
+      if (estimateY + rh > BOTTOM){ total++; estimateY = headHeight(false); }
       estimateY += rh;
     }
-    if (estimateY + 270 > IMG_H - 30) total++;
-
+    if (estimateY + 300 > BOTTOM) total++;
     const blobs = []; let pg = null, x, y;
+    const dash = yy => { x.save(); x.strokeStyle = '#8a8a8a'; x.lineWidth = 2; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(PX + 36, yy); x.lineTo(PX + PW - 36, yy); x.stroke(); x.restore(); };
     const finishPage = async () => {
-      const g = pg.x; g.setTransform(IMG_SC, 0, 0, IMG_SC, 0, 0); g.direction = 'rtl';
-      T(g, `صفحة ${blobs.length + 1} من ${total}`, IMG_W / 2, IMG_H - 20, { s: 12, col: '#6b7280', al: 'center' });
+      x.setTransform(IMG_SC, 0, 0, IMG_SC, 0, 0); x.direction = 'rtl';
+      T(x, `صفحة ${blobs.length + 1} من ${total}`, IMG_W / 2, IMG_H - 24, { s: 12, col: '#6b7280', al: 'center' });
       blobs.push(await toBlob(pg.c)); pg.c.width = 0; pg.c.height = 0; pg = null;
     };
-    const begin = async (first, table = true) => {
+    const begin = async first => {
       if (pg) await finishPage();
-      pg = newCanvas(IMG_H); x = pg.x; y = drawHead(x, reportTitle) + 8;
+      pg = newCanvas(IMG_H); x = pg.x;
+      x.fillStyle = '#eef3f1'; x.fillRect(0, 0, IMG_W, IMG_H);
+      x.fillStyle = '#cdd6d2'; x.beginPath();
+      x.moveTo(PX + 6, 48); x.lineTo(PX + PW + 6, 48); x.lineTo(PX + PW + 6, IMG_H - 42);
+      for (let zx = PX + PW + 6; zx > PX + 6; zx -= 22){ x.lineTo(zx - 11, IMG_H - 28); x.lineTo(zx - 22, IMG_H - 42); }
+      x.closePath(); x.fill();
+      x.fillStyle = '#fff'; x.beginPath();
+      x.moveTo(PX, 40); x.lineTo(PX + PW, 40); x.lineTo(PX + PW, IMG_H - 50);
+      for (let zx = PX + PW; zx > PX; zx -= 22){ x.lineTo(zx - 11, IMG_H - 36); x.lineTo(zx - 22, IMG_H - 50); }
+      x.closePath(); x.fill();
+      y = 96;
+      T(x, STORE_NAME, IMG_W / 2, y, { w: 900, s: 42, col: p.main, al: 'center' }); y += 56;
+      T(x, reportTitle, IMG_W / 2, y, { w: 800, s: 30, al: 'center' }); y += 48;
+      dash(y); y += 36;
       if (first){
-        [`العميل: ${customerLabel}`, `الهاتف: ${customer.phone || '—'}`, `الرصيد الحالي: ${fmt(st.finalBalance)}`, `تاريخ الإصدار: ${tripoliDate(new Date())}`]
-          .forEach(s => { T(x, s, IMG_W - 44, y + 14, { s: 16 }); y += 30; });
-        y += 8;
+        [['العميل', customerLabel], ['الهاتف', customer.phone || '—'], ['تاريخ الإصدار', tripoliDate(new Date())]]
+          .forEach(([k, v]) => { T(x, k, RX, y, { s: 24, col: '#5a5a5a' }); T(x, v, LX, y, { w: 800, s: 24, al: 'left' }); y += 42; });
+        y += 4; dash(y); y += 38;
       }
-      if (table){
-        rrect(x, 24, y, IMG_W - 48, 32, 6, p.main); let cx = IMG_W - 24;
-        ['الملاحظة', 'القيمة', 'التاريخ', 'البائع', 'الرصيد'].forEach((h, i) => { T(x, h, cx - cols[i] / 2, y + 17, { w: 800, s: 14, col: '#fff', al: 'center' }); cx -= cols[i]; });
-        y += 38;
-      }
+      T(x, 'البيان', RX, y, { w: 800, s: 23 }); T(x, 'القيمة والرصيد', LX, y, { w: 800, s: 23, al: 'left' }); y += 32;
+      dash(y); y += 44;
     };
     await begin(true);
-    if (!st.rows.length){ T(x, 'لا توجد حركات', IMG_W / 2, y + 30, { s: 16, col: '#6b7280', al: 'center' }); y += 60; }
-    for (const [i, r] of st.rows.entries()){
-      const lines = wrapText(probe, r.title + (r.note ? ' — ' + r.note : ''), cols[0] - 14, noteFont, 3), rh = rowHeight(r);
-      if (y + rh > IMG_H - 50) await begin(false);
-      if (i % 2) { x.fillStyle = '#eef4f1'; x.fillRect(24, y, IMG_W - 48, rh); }
-      const col = r.voided ? '#6b7280' : '#111', mid = y + rh / 2;
-      lines.forEach((s, k) => T(x, s, IMG_W - 32, y + 18 + k * 20, { s: 14, col }));
-      const isIn = r.type === 'pay' || r.type === 'settlement';
+    if (!st.rows.length){ T(x, 'لا توجد حركات', IMG_W / 2, y + 20, { s: 24, col: '#6b7280', al: 'center' }); y += 70; }
+    for (const r of st.rows){
+      const lines = titleLines(r), rh = rowHeight(r);
+      if (y + rh > BOTTOM) await begin(false);
+      const col = r.voided ? '#9ca3af' : '#141414', isIn = r.type === 'pay' || r.type === 'settlement';
       const val = r.voided || r.type === 'opening' ? '—' : isIn ? '− ' + fmt(r.credit) : '+ ' + fmt(r.debit);
-      let cx = IMG_W - 24 - cols[0];
-      [[val, r.voided || r.type === 'opening' ? col : isIn ? p.ok : p.bad, 800], [tripoliDate(r.d, true), col, 400], [r.by || '—', col, 400], [fmt(r.balance), col, 400]]
-        .forEach(([s, color, w], k) => { T(x, s, cx - cols[k + 1] / 2, mid, { s: 14, col: color, w, al: 'center' }); cx -= cols[k + 1]; });
-      x.strokeStyle = p.line; x.lineWidth = 1; x.beginPath(); x.moveTo(24, y + rh); x.lineTo(IMG_W - 24, y + rh); x.stroke(); y += rh;
+      lines.forEach((s, k) => T(x, s, RX, y + k * 36, { s: 25, col }));
+      T(x, val, LX, y, { w: 800, s: 25, col: r.voided || r.type === 'opening' ? col : isIn ? p.ok : p.bad, al: 'left' });
+      const metaY = y + 36 * lines.length;
+      T(x, `${tripoliDate(r.d, true)} - البائع: ${r.by || '—'}`, RX, metaY, { s: 20, col: '#828282' });
+      T(x, fmt(r.balance), LX, metaY, { s: 21, col: '#6e6e6e', al: 'left' });
+      y += rh;
     }
-    if (y + 270 > IMG_H - 30) await begin(false, false);
-    y += 24; drawAmountBox(x, IMG_W - 24 - 240, y, 'الرصيد النهائي', fmt(st.finalBalance)); drawSign(x, y + 110, stamp);
+    if (y + 300 > BOTTOM) await begin(false);
+    dash(y); y += 46;
+    T(x, 'الرصيد النهائي', RX, y, { w: 900, s: 30 });
+    T(x, fmt(st.finalBalance), LX, y, { w: 900, s: 32, col: p.main, al: 'left' }); y += 58;
+    dash(y); y += 52;
+    let seed = [...String(customer.id)].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
+    x.fillStyle = '#141414';
+    for (let bx = PX + 70; bx < PX + PW - 80;){ const w = [2, 3, 4, 6, 8][Math.floor(rnd() * 5)]; x.fillRect(bx, y, w, 64); bx += w + [2, 3, 5][Math.floor(rnd() * 3)]; }
+    y += 92;
+    const now = new Date(), stampNo = '#' + [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, '0')).join('');
+    T(x, stampNo, IMG_W / 2, y, { s: 24, col: '#3c3c3c', al: 'center' }); y += 46;
+    T(x, 'شكرًا لتعاملكم معنا', IMG_W / 2, y, { s: 22, col: '#5a5a5a', al: 'center' });
     await finishPage();
     await showImages(blobs, `${customerLabel} - ${reportTitle}`, {
       phone: customer.phone,
