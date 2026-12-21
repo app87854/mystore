@@ -23,7 +23,7 @@ export const dinarWord = (n, oblique = false) => {
 };
 export const fmt = (n, { oblique = false } = {}) => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0) + ' ' + dinarWord(n, oblique);
 export const num = s => Number(String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').replace(/[٬,\s]/g, ''));
-export const dt = d => new Date(d).toLocaleString('ar', { dateStyle:'short', timeStyle:'short' });
+export const dt = d => new Date(d).toLocaleString('ar', { dateStyle:'short', timeStyle:'short', hourCycle:'h23' });
 export const coll = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
 // مهلة طلب آمنة: AbortSignal.timeout غير موجود في المتصفحات القديمة (iOS قبل 16)،
 // فنرجع إلى AbortController مع مؤقّت حتى لا يتعطل التحميل كله.

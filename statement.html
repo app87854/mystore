@@ -79,7 +79,7 @@
   };
   const fmtNum = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.abs(Number(n) || 0));
   const fmt = n => fmtNum(n) + ' ' + dinarWord(n);
-  const dt = d => new Date(d).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' });
+  const dt = d => new Date(d).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $ = id => document.getElementById(id);
 
