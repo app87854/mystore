@@ -1311,7 +1311,8 @@ select{cursor:pointer}
 #screen-feed #recent-tx .tx-details{align-items:center;gap:8px;flex-wrap:wrap;color:#58645f;font-size:13px;line-height:1.5}
 #screen-feed #recent-tx .tx-description{font-weight:700;color:#46534e}
 #screen-feed #recent-tx .tx-date{margin-inline-start:auto;color:#65716c;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-#screen-feed #recent-tx .tx-seller{padding-top:7px;border-top:1px solid rgba(70,90,80,.12);color:#68746f;font-size:12px;font-weight:600}
+#screen-feed #recent-tx .tx-seller{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:7px;border-top:1px solid rgba(70,90,80,.12);color:#68746f;font-size:12px;font-weight:600}
+#screen-feed #recent-tx .tx-total-debt{color:#9aa8a2;font-size:12px;font-weight:400;line-height:1.5;white-space:nowrap}
 @media(max-width:520px){
   #screen-feed #recent-tx{gap:10px}
   #screen-feed #recent-tx .tx{padding:13px 12px;gap:8px;border-radius:12px}

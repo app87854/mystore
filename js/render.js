@@ -175,15 +175,16 @@ export function renderFeed(){
   const customer = $('#feed-customer')?.value || '', type = $('#feed-type')?.value || '';
   const { from, to } = feedRange();
   const inRange = d => { const date = new Date(d); return (!from || date >= from) && (!to || date < to); };
+  const debtByCustomer = new Map((S.C || []).map(c => [String(c.id), Number(c.debt) || 0]));
   const rows = [
     ...(type === 'payment' ? [] : S.I.map(r => ({
       src: 'inv', k: r.voided_at ? 'void' : (r.kind === 'disbursement' ? 'settlement' : 'inv'), kind: r.kind, id: r.id, edited: Boolean(r.edited_at), d: r.created_at,
-      cid: r.customer_id, who: r.customers?.name, amt: Number(r.total), by: r.profiles?.name,
+      cid: r.customer_id, who: r.customers?.name, amt: Number(r.total), by: r.profiles?.name, totalDebt: debtByCustomer.get(String(r.customer_id)),
       title: (r.kind === 'disbursement' ? 'فاتورة سداد' : 'فاتورة دين') + ' #' + r.id + (r.voided_at ? ' (ملغاة)' : '')
     }))),
     ...(type === 'invoice' || type === 'disbursement' ? [] : S.Y.map(r => ({
       src: 'pay', k: r.voided_at ? 'void' : 'pay', id: r.id, edited: Boolean(r.edited_at), d: r.created_at, cid: r.customer_id, who: r.customers?.name,
-      amt: Number(r.amount), by: r.profiles?.name, title: 'إيصال قبض #' + r.id + (r.voided_at ? ' (ملغى)' : '')
+      amt: Number(r.amount), by: r.profiles?.name, totalDebt: debtByCustomer.get(String(r.customer_id)), title: 'إيصال قبض #' + r.id + (r.voided_at ? ' (ملغى)' : '')
     })))
   ].filter(r => (!customer || r.cid === customer) &&
     (!type || (type === 'payment' ? r.src === 'pay' : type === 'invoice' ? r.kind === 'invoice' : type === 'disbursement' ? r.kind === 'disbursement' : true)) && inRange(r.d))

@@ -270,6 +270,6 @@ export function txCardHTML(r){
   return `<div class="tx ${r.k} ${r.edited ? 'edited' : ''}" ${clickable ? `${target}="${r.id}" style="cursor:pointer"` : ''}>
     <div class="t1 tx-head"><span class="tx-customer">${esc(r.who || '—')}</span><span class="tx-amount" ${amtClass}>${sign}${fmt(r.amt)}</span></div>
     <div class="t2 tx-details"><span class="tx-description">${esc(r.title)}</span><span class="tx-date">${esc(dt(r.d))}</span></div>
-    ${r.by ? `<div class="tx-seller">البائع: ${esc(r.by)}</div>` : ''}
+    ${(r.by || r.totalDebt != null) ? `<div class="tx-seller"><span>${r.by ? `البائع: ${esc(r.by)}` : ''}</span>${r.totalDebt != null ? `<span class="tx-total-debt">الدين الكلي: ${fmt(r.totalDebt)}</span>` : ''}</div>` : ''}
   </div>`;
 }
