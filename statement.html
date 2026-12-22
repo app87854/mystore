@@ -126,6 +126,8 @@
   (async () => {
     let token = '';
     try { token = decodeURIComponent(location.hash.slice(1)).trim(); } catch { token = location.hash.slice(1).trim(); }
+    // أزل الرمز من العنوان والسجل فور قراءته حتى لا يبقى في لقطة أو سجل تصفح
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
     if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return fail();
     try {
       const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/get_customer_statement', {

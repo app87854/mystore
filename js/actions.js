@@ -5,7 +5,26 @@ import { sb } from './db.js';
 import { printReceipt, printStatement } from './images.js';
 import { closeInvoice, hint, openInvoice, openPayment } from './render.js';
 import { leaveCustomer, openDialog, toast } from './ui.js';
-import { $, fmt, num } from './util.js';
+import { $, fmt, num, timeoutSignal } from './util.js';
+
+/* منع تكرار العمليات المالية: مفتاح طلب واحد لكل محاولة مقصودة.
+   إعادة الإرسال بنفس البيانات تستعمل المفتاح نفسه فيعيد الخادم العملية
+   السابقة بدل إنشاء ثانية؛ وتغيير البيانات أو نجاح العملية يولّد مفتاحًا جديدًا. */
+const pendingKeys = new Map();
+function requestKey(scope, payload){
+  const fingerprint = JSON.stringify(payload);
+  const current = pendingKeys.get(scope);
+  if (current && current.fingerprint === fingerprint) return current.key;
+  const key = crypto.randomUUID();
+  pendingKeys.set(scope, { fingerprint, key });
+  return key;
+}
+function clearRequestKey(scope){ pendingKeys.delete(scope); }
+const UNCERTAIN_MSG = 'النتيجة غير مؤكدة، تحقق من الحركات قبل إعادة الإرسال';
+function isUncertain(error){
+  const m = String(error?.message || error || '');
+  return /abort|timeout|timed out|failed to fetch|network|load failed/i.test(m);
+}
 
 /* ============ النقر على البطاقات والأزرار ============ */
 document.addEventListener('click', async e => {
@@ -51,7 +70,10 @@ document.addEventListener('click', async e => {
     const m = Number(rawAmount);
     if (!(m > 0 && m < 10000000)) return toast('أدخل مبلغاً صحيحاً', false);
     const n = String(res.note ?? '').trim();
-    return run(btn, sb.rpc('add_payment', { p_customer: v, p_amount: m, p_note: n || null }), 'تم تسجيل التسديد');
+    const key = requestKey('payment', { customer: v, amount: m, note: n });
+    return run(btn, sb.rpc('add_payment', {
+      p_customer: v, p_amount: m, p_note: n || null, p_request_id: key
+    }).abortSignal(timeoutSignal(20000)), 'تم تسجيل التسديد', null, 'payment');
   }
   if ((v = g('limit'))) {
     const c = S.C.find(x => String(x.id) === String(v));
@@ -177,14 +199,17 @@ document.addEventListener('click', async e => {
 
 
 /* ============ الحفظ والعمل ============ */
-export async function run(btn, p, okMsg, after){
+export async function run(btn, p, okMsg, after, keyScope){
   if (btn) btn.disabled = true;
   try {
     const { error } = await p;
-    if (error) return toast(error.message, false);
+    if (error) return toast(isUncertain(error) ? UNCERTAIN_MSG : error.message, false);
+    if (keyScope) clearRequestKey(keyScope);
     toast(okMsg);
     await load();
     if (typeof after === 'function') after();
+  } catch (error) {
+    toast(isUncertain(error) ? UNCERTAIN_MSG : String(error?.message || error), false);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -233,13 +258,19 @@ $('#btn-save').onclick = async () => {
   if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(rawAmount)) return toast('أدخل قيمة صحيحة', false);
   const amount = Number(rawAmount);
   if (!(amount > 0 && amount < 10000000)) return toast('أدخل قيمة صحيحة', false);
-  const b = $('#btn-save'); b.disabled = true;
+  const b = $('#btn-save'); if (b.disabled) return; b.disabled = true;
   const kind = $('#inv-kind').value;
-  const { data, error } = await sb.rpc('create_debt_invoice', {
-    p_customer: customer, p_amount: amount, p_note: $('#inv-note').value, p_kind: kind
-  });
+  const note = $('#inv-note').value;
+  const key = requestKey('invoice', { customer, amount, note, kind });
+  let data, error;
+  try {
+    ({ data, error } = await sb.rpc('create_debt_invoice', {
+      p_customer: customer, p_amount: amount, p_note: note, p_kind: kind, p_request_id: key
+    }).abortSignal(timeoutSignal(20000)));
+  } catch (e) { error = e; }
   b.disabled = false;
-  if (error) return toast(error.message, false);
+  if (error) return toast(isUncertain(error) ? UNCERTAIN_MSG : error.message, false);
+  clearRequestKey('invoice');
   toast((kind === 'disbursement' ? 'تم حفظ فاتورة السداد رقم ' : 'تم حفظ فاتورة الدين رقم ') + data);
   $('#inv-amount').value = ''; $('#inv-note').value = '';
   load();
@@ -247,10 +278,20 @@ $('#btn-save').onclick = async () => {
 
 
 $('#btn-add-c').onclick = async () => {
+  const btn = $('#btn-add-c'); if (btn.disabled) return;
   const name = $('#c-name').value.trim(), credit_limit = num($('#c-limit').value) || 0;
   if (!name) return toast('أدخل اسم العميل', false);
-  const { error } = await sb.from('customers').insert({ name, credit_limit });
-  if (error) return toast(error.message, false);
+  const key = requestKey('customer', { name, credit_limit });
+  btn.disabled = true;
+  let error;
+  try {
+    ({ error } = await sb.rpc('add_customer', {
+      p_name: name, p_credit_limit: credit_limit, p_request_id: key
+    }).abortSignal(timeoutSignal(20000)));
+  } catch (e) { error = e; }
+  btn.disabled = false;
+  if (error) return toast(isUncertain(error) ? UNCERTAIN_MSG : error.message, false);
+  clearRequestKey('customer');
   $('#c-name').value = ''; $('#c-limit').value = 0;
   toast('تمت إضافة العميل'); load();
 };
