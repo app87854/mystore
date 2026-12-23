@@ -472,7 +472,7 @@ export function renderCustomerDetail(id){
       <button class="btn" data-pay="${c.id}" style="background:#66DBB9;color:#0F5C4D;font-size:17px;padding:14px">تسديد دفعة</button>
       ${S.admin ? `<button class="btn" data-rename="${c.id}">تعديل الاسم</button>` : ''}
       ${S.admin ? `<button class="btn" data-limit="${c.id}">تعديل الحد</button>` : ''}
-      ${S.admin ? `<button class="btn" data-block="${c.id}">${c.blocked ? 'إلغاء الإيقاف' : 'إيقاف العميل'}</button>` : ''}
+      ${S.admin ? `<button class="btn${c.blocked ? '' : ' del'}" data-block="${c.id}">${c.blocked ? 'إلغاء الإيقاف' : 'إيقاف العميل'}</button>` : ''}
       ${S.admin ? `<button class="btn del" style="order:99;background:transparent;color:#ffb4ab;border-color:rgba(255,180,171,.5)" data-del="${c.id}">حذف العميل</button>` : ''}
     </div>`;
   renderCustLink(c);
