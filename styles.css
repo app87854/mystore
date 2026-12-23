@@ -1327,3 +1327,44 @@ select{cursor:pointer}
   .skel{min-height:64px;border-radius:14px;background:linear-gradient(100deg,var(--soft,#eef5f1) 40%,#fff 50%,var(--soft,#eef5f1) 60%);background-size:200% 100%;animation:skel-pulse 1.2s infinite;margin-bottom:10px}
   @keyframes skel-pulse{from{background-position:180% 0}to{background-position:-20% 0}}
   .tx,.cust-card{content-visibility:auto;contain-intrinsic-size:auto 96px}
+
+/* ===== تصميم الأداتين: ui-ux-pro-max + transitions.dev (2026-12-23) ===== */
+:root{--main:#0F5C4D;--bg:#eef4f2}
+body{background:#eef4f2}
+.card,.cust-card{background:#fff;border:1px solid rgba(15,92,77,.10);border-radius:16px;box-shadow:0 2px 10px rgba(15,92,77,.10);backdrop-filter:none}
+.kpi{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+.kpi>div{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(15,92,77,.10);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.kpi>div:hover{transform:scale(1.02)}
+.kpi>div.wide{grid-column:1/-1;background:#0F5C4D;color:#dff5ee}
+.kpi>div.wide b{color:#66DBB9;font-size:34px}
+.btn{background:#147A68;border-radius:12px;transition:transform .12s cubic-bezier(.22,1,.36,1)}
+.btn:active{transform:scale(.96)}
+#invoice-modal .card,#dialog-modal .card{transform:scale(.96);opacity:.25;transition:transform 250ms cubic-bezier(.22,1,.36,1),opacity 250ms cubic-bezier(.22,1,.36,1)}
+#invoice-modal:not(.hidden) .card,#dialog-modal:not(.hidden) .card{transform:scale(1);opacity:1}
+#toast{transition:opacity 350ms cubic-bezier(.22,1,.36,1),transform 350ms cubic-bezier(.22,1,.36,1),filter 350ms cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){.kpi>div,.btn,#invoice-modal .card,#dialog-modal .card,#toast{transition:none!important}}
+
+/* Leaf Tabs + نطاق تاريخ من UI Moments */
+.leaf-tabs{display:flex;gap:4px;background:#e3efe9;padding:4px;border-radius:999px 999px 999px 4px}
+.leaf-tabs button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:999px 999px 999px 4px;color:#0F5C4D;font-weight:700;transition:all .25s cubic-bezier(.22,1,.36,1)}
+.leaf-tabs button.on{background:#147A68;color:#fff;box-shadow:0 3px 8px rgba(15,92,77,.25)}
+.filters .leaf-tabs{grid-column:1/-1}
+.date-range{grid-column:1/-1;display:flex;align-items:end;gap:8px}
+.date-range label{flex:1}
+.date-range span{padding-bottom:12px;color:#71827d}
+.date-range{position:relative}
+#range-btn{width:100%}
+.range-cal{position:absolute;top:calc(100% + 6px);right:0;left:0;z-index:50;background:#fff;border:1px solid rgba(15,92,77,.15);border-radius:16px;box-shadow:0 16px 40px rgba(15,92,77,.18);padding:14px}
+.range-cal h3{text-align:center;margin:0 0 10px;color:#0F5C4D}
+.range-cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.range-cal button{border:0;background:transparent;padding:9px 0;border-radius:10px}
+.range-cal button.in{background:#dff5ee}
+.range-cal button.sel{background:#147A68;color:#fff;font-weight:800}
+
+/* ملاحظات الواجهة الخمس */
+.amount-keypad{gap:6px;padding:6px}
+.amount-keypad button{min-height:44px;font-size:20px}
+#bottom-nav button{font-size:12px}
+header .who,header span{font-size:12px}
+.leaf-tabs button{min-height:44px}
+#push-btn,.custlink button{min-height:44px}

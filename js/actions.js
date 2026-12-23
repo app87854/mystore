@@ -5,6 +5,7 @@ import { sb } from './db.js';
 import { printReceipt, printStatement } from './images.js';
 import { closeInvoice, hint, openInvoice, openPayment } from './render.js';
 import { leaveCustomer, openDialog, toast } from './ui.js';
+import { setRole } from './users.js';
 import { $, fmt, num, timeoutSignal } from './util.js';
 
 /* منع تكرار العمليات المالية: مفتاح طلب واحد لكل محاولة مقصودة.
@@ -191,7 +192,7 @@ document.addEventListener('click', async e => {
     $('#btn-cancel-user').classList.remove('hidden');
     $('#u-username').value = u.username;
     $('#u-name').value = u.name;
-    $('#u-role').value = u.role;
+    setRole(u.role);
     $('#u-password').value = '';
     $('main').scrollTop = 0;
   }

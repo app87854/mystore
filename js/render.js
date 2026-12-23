@@ -150,11 +150,11 @@ export function renderFeedFilters(){
 }
 
 export function feedRange(){
-  const days = Number($('#feed-days')?.value) || 0, selected = $('#feed-date')?.value;
+  const days = Number($('#feed-days')?.value) || 0, selected = $('#feed-date')?.value, selectedTo = $('#feed-date-to')?.value;
   let from = null, to = null;
   if (selected){
     from = new Date(selected + 'T00:00:00');
-    to = new Date(from); to.setDate(to.getDate() + 1);
+    to = selectedTo ? new Date(selectedTo + 'T00:00:00') : new Date(from); to.setDate(to.getDate() + 1);
   } else if (days > 0){
     from = new Date(); from.setHours(0, 0, 0, 0);
     from.setDate(from.getDate() - (days - 1));
@@ -191,7 +191,7 @@ export function renderFeed(){
    .sort((a, b) => new Date(b.d) - new Date(a.d));
   // افتراضيًا (بلا فترة ولا تاريخ محدد) تُعرض حركات اليوم فقط، والسابقة عند «عرض المزيد»
   // بدفعات 50. أما اختيار فترة أو تاريخ فيعرض نتيجة الفلتر كما هي بدفعات 50.
-  const todayMode = !$('#feed-date')?.value && !(Number($('#feed-days')?.value) > 0);
+  const todayMode = !$('#feed-date')?.value && !$('#feed-date-to')?.value && !(Number($('#feed-days')?.value) > 0);
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const tomorrow = new Date(todayStart); tomorrow.setDate(tomorrow.getDate() + 1);
   const todayCount = todayMode ? rows.filter(r => { const d = new Date(r.d); return d >= todayStart && d < tomorrow; }).length : 0;
@@ -217,10 +217,12 @@ export function renderFeed(){
 }
 
 const resetFeedShown = () => { S.feedShown = 50; S.feedOlderShown = 0; };
-$('#feed-type').onchange = () => { resetFeedShown(); renderFeed(); };
+
 $('#feed-customer').onchange = () => { resetFeedShown(); load(); };
-$('#feed-days').onchange = () => { resetFeedShown(); if ($('#feed-days').value !== '0') $('#feed-date').value = ''; load(); };
+$('#feed-days').onchange = () => { resetFeedShown(); if ($('#feed-days').value !== '0'){ $('#feed-date').value = ''; $('#feed-date-to').value = ''; } load(); };
 $('#feed-date').onchange = () => { resetFeedShown(); if ($('#feed-date').value) $('#feed-days').value = '0'; load(); };
+$('#feed-date-to').onchange = () => { resetFeedShown(); if ($('#feed-date-to').value) $('#feed-days').value = '0'; load(); };
+document.querySelectorAll('#screen-feed .leaf-tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#screen-feed .leaf-tabs button').forEach(x => x.classList.toggle('on', x === b)); $('#feed-days').value = b.dataset.days; $('#feed-days').onchange(); });
 
 export function findInvoice(id){
   const fromFeed = S.I.find(x => String(x.id) === String(id));
@@ -426,7 +428,7 @@ export function renderCustomersList(){
       </div>
       <div class="meta">حد الائتمان: ${Number(c.credit_limit) > 0 ? fmt(c.credit_limit) : 'بلا حد'}</div>
       <div class="meta" style="display:flex;justify-content:space-between;align-items:center">
-        <span>اضغط للعرض</span><span class="arrow">‹</span>
+        <span></span><span class="arrow">‹</span>
       </div>
     </div>`;
   }).join('') + (visible.length > custShown ? `<button class="btn alt" id="customers-more" style="width:100%">عرض المزيد (${visible.length - custShown} متبقٍ)</button>` : '')
@@ -466,12 +468,13 @@ export function renderCustomerDetail(id){
     <div class="profile-actions">
       <button class="btn" data-print-statement="${c.id}">حفظ كشف الحساب كصورة</button>
       <button class="btn alt" data-print-full="${c.id}">حفظ الكشف الكامل</button>
-      <button class="btn" data-pay="${c.id}">تسديد دفعة</button>
+      <button class="btn" data-pay="${c.id}" style="background:#66DBB9;color:#0F5C4D;font-size:17px;padding:14px">تسديد دفعة</button>
       ${S.admin ? `<button class="btn" data-rename="${c.id}">تعديل الاسم</button>` : ''}
       ${S.admin ? `<button class="btn" data-limit="${c.id}">تعديل الحد</button>` : ''}
-      ${S.admin ? `<button class="btn" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)" data-del="${c.id}">حذف العميل</button>` : ''}
+      ${S.admin ? `<button class="btn del" style="order:99;background:transparent;color:#ffb4ab;border-color:rgba(255,180,171,.5)" data-del="${c.id}">حذف العميل</button>` : ''}
     </div>`;
   renderCustLink(c);
+  if (S.admin) $('#customer-tx').insertAdjacentHTML('beforebegin','');
 
 
   // الكشف يُقرأ من الجلب المنفصل؛ لا يُعرض إلا كاملاً حتى لا يخطئ الرصيد
@@ -506,3 +509,80 @@ export function renderCustomerDetail(id){
   const txMore = $('#tx-more');
   if (txMore) txMore.onclick = () => { (S.txShown ??= {})[id] = txShown + 60; renderCustomerDetail(id); };
 }
+
+
+/* بحث العملاء وتقويم النطاق */
+const fcSearch = $('#feed-customer-search'), fcBox = $('#feed-customer-options');
+if (fcSearch) {
+  const showCustomers = () => {
+    const q = fcSearch.value.trim();
+    const list = [{id:'',name:'كل العملاء'}, ...(S.C||[])].filter(c => !q || c.name.includes(q));
+    fcBox.innerHTML = list.map(c => `<button type="button" data-id="${c.id}" style="display:block;width:100%;text-align:right;padding:11px 14px;border:0;background:#fff">${esc(c.name)}</button>`).join('');
+    fcBox.classList.remove('hidden');
+    fcBox.querySelectorAll('button').forEach(b => b.onclick = () => {
+      $('#feed-customer').value = b.dataset.id;
+      fcSearch.value = b.dataset.id ? b.textContent : '';
+      fcBox.classList.add('hidden'); resetFeedShown(); load();
+    });
+  };
+  fcSearch.onfocus = showCustomers; fcSearch.oninput = showCustomers;
+  document.addEventListener('click', e => { if (!e.target.closest('.customer-picker')) fcBox.classList.add('hidden'); });
+}
+const rangeBtn = $('#range-btn'), rangeCal = $('#range-cal');
+if (rangeBtn) {
+  let start = null, view = new Date(); view.setDate(1);
+  const renderCal = () => {
+    const now = view, y = now.getFullYear(), m = now.getMonth();
+    const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate();
+    let html = `<div style="display:flex;justify-content:space-between;align-items:center"><button type="button" data-nav="1">›</button><h3>${now.toLocaleDateString('ar',{month:'long',year:'numeric'})}</h3><button type="button" data-nav="-1">‹</button></div><div class="grid">`;
+    for (let i=0;i<first.getDay();i++) html += '<span></span>';
+    for (let d=1; d<=days; d++) {
+      const iso = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const sel = iso === $('#feed-date').value || iso === $('#feed-date-to').value;
+      const inR = $('#feed-date').value && $('#feed-date-to').value && iso > $('#feed-date').value && iso < $('#feed-date-to').value;
+      html += `<button type="button" data-iso="${iso}" class="${sel?'sel':inR?'in':''}">${d}</button>`;
+    }
+    rangeCal.innerHTML = html + '</div>';
+    rangeCal.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { view.setMonth(view.getMonth() + Number(b.dataset.nav)); renderCal(); });
+    rangeCal.querySelectorAll('[data-iso]').forEach(b => b.onclick = () => {
+      $('#range-reset').classList.remove('hidden');
+      if (!start) { start = b.dataset.iso; $('#feed-date').value = start; $('#feed-date-to').value = ''; renderCal(); }
+      else {
+        let [a,c] = [start, b.dataset.iso].sort();
+        $('#feed-date').value = a; $('#feed-date-to').value = c; start = null;
+        rangeBtn.textContent = `${a} إلى ${c}`; rangeCal.classList.add('hidden');
+        $('#feed-days').value = '0'; resetFeedShown(); load();
+      }
+    });
+  };
+  rangeBtn.onclick = () => { rangeCal.classList.toggle('hidden'); renderCal(); };
+  const rangeReset = $('#range-reset');
+  const clearRange = () => {
+    start = null; $('#feed-date').value = ''; $('#feed-date-to').value = '';
+    rangeBtn.textContent = 'اختر نطاق التاريخ';
+    rangeCal.classList.add('hidden'); rangeReset.classList.add('hidden');
+  };
+  const periodTabs = document.querySelectorAll('#screen-feed .leaf-tabs button');
+  periodTabs.forEach(b => b.addEventListener('click', clearRange));
+  rangeReset.onclick = () => periodTabs[0].click();
+}
+
+
+const typeBtn = $('#feed-type-btn'), typeBox = $('#feed-type-options');
+if (typeBtn) {
+  const types = [['','كل الحركات'],['invoice','فواتير فقط'],['disbursement','فواتير سداد فقط'],['payment','تسديدات فقط']];
+  typeBtn.onclick = () => {
+    typeBox.innerHTML = types.map(([v,t]) => `<button type="button" data-v="${v}" style="display:block;width:100%;text-align:right;padding:11px 14px;border:0;background:${$('#feed-type').value===v?'#dff5ee':'#fff'}">${t}</button>`).join('');
+    typeBox.classList.toggle('hidden');
+    typeBox.querySelectorAll('button').forEach(b => b.onclick = () => {
+      $('#feed-type').value = b.dataset.v; typeBtn.textContent = b.textContent + ' ▾';
+      typeBox.classList.add('hidden'); resetFeedShown(); renderFeed();
+    });
+  };
+}
+
+
+document.querySelectorAll('#inv-kind-tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#inv-kind-tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('#inv-kind').value = b.dataset.kind;
+});

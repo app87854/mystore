@@ -13,7 +13,7 @@
 <title>سجل الديون</title>
 <link rel="preconnect" href="https://xnadkvsvdcksbusvobnk.supabase.co" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=leaf6">
 </head>
 <body>
 
@@ -67,19 +67,14 @@
       <div class="card">
         <h2>تصفية وعرض السجل</h2>
         <div class="filters">
-          <label>العميل<select id="feed-customer"><option value="">كل العملاء</option></select></label>
-          <label>النوع<select id="feed-type">
-            <option value="">كل الحركات</option>
-            <option value="invoice">فواتير فقط</option>
-            <option value="disbursement">فواتير سداد فقط</option>
-            <option value="payment">تسديدات فقط</option>
-          </select></label>
-          <label>الفترة<select id="feed-days">
+          <div class="customer-picker"><label for="feed-customer-search">العميل</label><input id="feed-customer-search" type="search" placeholder="كل العملاء، ابحث بالاسم" autocomplete="off"><input id="feed-customer" type="hidden" value=""><div id="feed-customer-options" class="customer-options hidden"></div></div>
+          <div class="customer-picker"><label>النوع</label><button type="button" id="feed-type-btn" class="btn alt" style="width:100%">كل الحركات ▾</button><input id="feed-type" type="hidden" value=""><div id="feed-type-options" class="customer-options hidden"></div></div>
+          <div class="leaf-tabs" role="tablist" aria-label="الفترة"><button type="button" data-days="0">الكل</button><button type="button" data-days="1">اليوم</button><button type="button" data-days="7">أسبوع</button><button type="button" data-days="30">شهر</button></div><label class="hidden">الفترة<select id="feed-days">
             <option value="0">الكل</option><option value="1">اليوم</option>
             <option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوم</option>
             <option value="90">آخر 90 يوم</option>
           </select></label>
-          <label>تاريخ محدد<input id="feed-date" type="date"></label>
+          <div class="date-range"><button type="button" id="range-btn" class="btn alt">اختر نطاق التاريخ</button><button type="button" id="range-reset" class="btn alt hidden">إعادة تعيين التاريخ</button><input id="feed-date" type="hidden"><input id="feed-date-to" type="hidden"><div id="range-cal" class="range-cal hidden"></div></div>
         </div>
         <div class="hint" id="feed-summary"></div>
         <div class="tx-list" id="recent-tx"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
@@ -92,7 +87,7 @@
       <div class="card">
   <h2>فاتورة جديدة</h2>
         <div class="stack">
-          <label>نوع الفاتورة<select id="inv-kind"><option value="invoice">فاتورة دين</option><option value="disbursement">فاتورة سداد</option></select></label>
+          <div class="leaf-tabs" id="inv-kind-tabs"><button type="button" data-kind="invoice" class="on">فاتورة دين</button><button type="button" data-kind="disbursement">فاتورة سداد</button></div><input id="inv-kind" type="hidden" value="invoice">
           <div class="customer-picker" id="invoice-customer-picker">
             <label for="inv-customer-search">العميل</label>
             <input id="inv-customer-search" type="search" placeholder="ابحث باسم العميل أو رقمه" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="inv-customer-options">
@@ -160,7 +155,7 @@
         <div class="stack">
           <label>اسم المستخدم<input id="u-username" autocomplete="off"></label>
           <label>الاسم الظاهر<input id="u-name"></label>
-          <label>الدور<select id="u-role"><option value="seller">بائع</option><option value="admin">مدير</option></select></label>
+          <div class="leaf-tabs" id="u-role-tabs" role="group" aria-label="الدور"><button type="button" data-role="seller" class="on">بائع</button><button type="button" data-role="admin">مدير</button></div><input id="u-role" type="hidden" value="seller">
           <label>كلمة المرور<input id="u-password" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل"></label>
           <button id="btn-save-user" class="btn">إضافة المستخدم</button>
           <button id="btn-cancel-user" class="btn alt hidden">إلغاء التعديل</button>

@@ -55,12 +55,17 @@ export async function loadUsers(){
     </div>`).join('')
     : '<div class="empty">لا يوجد مستخدمون.</div>';
 }
+export function setRole(role){
+  $('#u-role').value = role;
+  document.querySelectorAll('#u-role-tabs button').forEach(b => b.classList.toggle('on', b.dataset.role === role));
+}
+document.querySelectorAll('#u-role-tabs button').forEach(b => b.onclick = () => setRole(b.dataset.role));
 export function resetUserForm(){
   S.editingUserId = null;
   $('#user-form-title').textContent = 'إضافة مستخدم';
   $('#btn-save-user').textContent = 'إضافة المستخدم';
   $('#btn-cancel-user').classList.add('hidden');
-  $('#u-username').value = ''; $('#u-name').value = ''; $('#u-role').value = 'seller'; $('#u-password').value = '';
+  $('#u-username').value = ''; $('#u-name').value = ''; setRole('seller'); $('#u-password').value = '';
 }
 $('#btn-save-user').onclick = async () => {
   const password = $('#u-password').value;
