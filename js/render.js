@@ -81,24 +81,21 @@ export function renderDebtDistribution(){
   }
   items.forEach(it => { it.share = (it.value / total) * 100; });
 
-  // خزان ماء بسقف 20,000: طبقة ملونة لكل عميل بنفس خوارزمية الألوان، الأكبر في القاع
-  const CAP = 20000;
-  const fillPct = Math.min(100, (total / CAP) * 100);
-  let bottom = 0;
+  const radius = 40, circumference = 2 * Math.PI * radius;
+  let offset = 0;
   const segments = items.map((it, i) => {
-    const h = (it.value / CAP) * 100;
-    const seg = `<div class="debt-seg" data-i="${i}" tabindex="0" role="button" aria-label="${esc(it.name)}: ${fmt(it.value)}، ${it.share.toFixed(1)}٪" title="${esc(it.name)}" style="bottom:${bottom.toFixed(3)}%;height:${h.toFixed(3)}%;background:${it.color}"></div>`;
-    bottom += h;
+    const len = (it.share / 100) * circumference;
+    const seg = `<circle class="debt-seg" data-i="${i}" tabindex="0" role="button" aria-label="${esc(it.name)}: ${fmt(it.value)}، ${it.share.toFixed(1)}٪" cx="50" cy="50" r="${radius}" stroke="${it.color}" stroke-dasharray="${len.toFixed(3)} ${circumference.toFixed(3)}" stroke-dashoffset="${(-offset).toFixed(3)}"></circle>`;
+    offset += len;
     return seg;
   }).join('');
 
   host.classList.remove('has-active');
   host.innerHTML = `
     <div class="debt-chart-visual">
-      <div class="debt-tank-wrap">
-        <div class="debt-tank-chart" role="group" aria-label="خزان دائري يوضح توزيع الديون على ${debtors.length} عميلاً، ممتلئ بنسبة ${fillPct.toFixed(1)} بالمئة من سقف عشرين ألف دينار">${segments}<div class="debt-tank-surface" style="bottom:${fillPct.toFixed(1)}%"></div><div class="debt-tank-ticks"></div>
-          <div class="debt-tank-info"><span class="debt-hole-label">إجمالي الديون المستحقة</span><strong class="debt-hole-value">${fmt(total)}</strong><small class="debt-hole-share">من سقف 20,000 · ${fillPct.toFixed(1)}٪</small></div>
-        </div>
+      <div class="debt-donut" role="group" aria-label="رسم دائري يوضح توزيع الديون على ${debtors.length} عميلاً">
+        <svg viewBox="0 0 100 100" aria-hidden="false">${segments}</svg>
+        <div class="debt-donut-hole"><span class="debt-hole-label">إجمالي الديون المستحقة</span><strong class="debt-hole-value">${fmt(total)}</strong><small class="debt-hole-share"></small></div>
       </div>
     </div>
     <div class="debt-chart-legend" aria-label="تفاصيل ديون العملاء">
@@ -120,7 +117,7 @@ export function renderDebtDistribution(){
     const it = i === null ? null : items[i];
     labelEl.textContent = it ? it.name : 'إجمالي الديون المستحقة';
     valueEl.textContent = fmt(it ? it.value : total);
-    shareEl.textContent = it ? `${it.share.toFixed(1)}٪ من الديون` : `من سقف 20,000 · ${fillPct.toFixed(1)}٪`;
+    shareEl.textContent = it ? `${it.share.toFixed(1)}٪` : '';
   };
   let active = null;
   const toggle = i => { active = active === i ? null : i; setActive(active); };
