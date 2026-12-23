@@ -280,14 +280,19 @@ $('#btn-save').onclick = async () => {
   const key = requestKey('invoice', { customer, amount, note, kind });
   let data, error;
   try {
-    ({ data, error } = await sb.rpc('create_debt_invoice', {
-      p_customer: customer, p_amount: amount, p_note: note, p_kind: kind, p_request_id: key
-    }).abortSignal(timeoutSignal(20000)));
+    // تبويب فاتورة السداد اختصار يسجّل في خانة التسديدات نفسها
+    ({ data, error } = kind === 'disbursement'
+      ? await sb.rpc('add_payment', {
+          p_customer: customer, p_amount: amount, p_note: note, p_request_id: key
+        }).abortSignal(timeoutSignal(20000))
+      : await sb.rpc('create_debt_invoice', {
+          p_customer: customer, p_amount: amount, p_note: note, p_kind: kind, p_request_id: key
+        }).abortSignal(timeoutSignal(20000)));
   } catch (e) { error = e; }
   b.disabled = false;
   if (error) return toast(isUncertain(error) ? UNCERTAIN_MSG : error.message, false);
   clearRequestKey('invoice');
-  toast((kind === 'disbursement' ? 'تم حفظ فاتورة السداد رقم ' : 'تم حفظ فاتورة الدين رقم ') + data);
+  toast((kind === 'disbursement' ? 'تم حفظ التسديد رقم ' : 'تم حفظ فاتورة الدين رقم ') + data);
   $('#inv-amount').value = ''; $('#inv-note').value = '';
   load();
 };
