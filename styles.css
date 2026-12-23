@@ -1368,3 +1368,19 @@ body{background:#eef4f2}
 header .who,header span{font-size:12px}
 .leaf-tabs button{min-height:44px}
 #push-btn,.custlink button{min-height:44px}
+
+
+
+/* خزان دائري زجاجي: مستويات عرضية ملونة لكل عميل، سقف 20,000 */
+.debt-tank-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.debt-tank-chart{position:relative;width:min(78vw,270px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:6px solid rgba(255,255,255,.85);background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.9),rgba(225,234,245,.4));box-shadow:0 20px 40px rgba(15,92,77,.16),inset 0 4px 12px rgba(255,255,255,.9),inset 0 -8px 20px rgba(20,122,104,.22)}
+.debt-tank-chart::before{content:'';position:absolute;top:12px;left:25px;width:110px;height:55px;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));border-radius:50%;transform:rotate(-25deg);z-index:10;pointer-events:none}
+.debt-tank-ticks{position:absolute;inset:8px;border-radius:50%;border:2px dashed rgba(255,255,255,.45);z-index:9;pointer-events:none}
+.debt-tank-chart .debt-seg{position:absolute;left:0;right:0;cursor:pointer;transition:opacity .2s ease}
+.debt-chart-content.has-active .debt-tank-chart .debt-seg:not(.active){opacity:.28}
+.debt-tank-surface{position:absolute;left:-50%;width:200%;height:22px;margin-bottom:-11px;border-radius:45%;background:rgba(255,255,255,.4);pointer-events:none;animation:debtTankWave 3.5s linear infinite;z-index:5}
+@keyframes debtTankWave{from{transform:translateX(0) rotate(0deg)}to{transform:translateX(25%) rotate(360deg)}}
+.debt-tank-info{position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;color:#fff;text-shadow:0 2px 8px rgba(0,40,30,.55);pointer-events:none;padding:0 34px}
+.debt-tank-info .debt-hole-label{font-size:13px;font-weight:700}
+.debt-tank-info .debt-hole-value{font-size:23px;font-weight:850;line-height:1.15}
+.debt-tank-info .debt-hole-share{font-size:12px}
