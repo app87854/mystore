@@ -20,12 +20,10 @@ export function render(){
 export function renderStats(){
   $('#kpi').innerHTML = `
     <div class="wide">إجمالي الديون الصافي<b class="${Number(S.state.total_debt) >= 0 ? 'debt' : 'ok'}">${fmt(S.state.total_debt)}</b></div>
-    <div>عدد العملاء<b>${S.state.customers_count || 0}</b></div>
     <div>إجمالي التسديدات<b class="ok">${fmt(S.state.total_paid)}</b></div>
     <div>صافي حركة اليوم<b class="${Number(S.state.today_debt) >= 0 ? 'debt' : 'ok'}">${fmt(S.state.today_debt)}</b></div>
     <div>تسديدات اليوم<b class="ok">${fmt(S.state.today_paid)}</b></div>
     <div>إجمالي الفواتير<b>${fmt(S.state.total_invoiced)}</b></div>
-    <div>إجمالي فواتير السداد<b>${fmt(S.state.total_disbursed)}</b></div>
   `;
 
 
