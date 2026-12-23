@@ -41,7 +41,7 @@ export async function loadNow(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) return;
   const [c, i, y, me, s] = await Promise.all([
-    sb.from('customer_balances').select('id,name,customer_no,debt,credit_limit,phone').order('name').abortSignal(timeoutSignal(15000)),
+    sb.from('customer_balances').select('id,name,customer_no,debt,credit_limit,phone,blocked').order('name').abortSignal(timeoutSignal(15000)),
     ...feedQueries(),
     sb.from('profiles').select('name,role').eq('id', session.user.id).maybeSingle().abortSignal(timeoutSignal(15000)),
     sb.from('store_stats').select('total_debt,customers_count,total_paid,today_debt,today_paid,total_invoiced,total_disbursed').single().abortSignal(timeoutSignal(15000))

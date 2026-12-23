@@ -92,6 +92,21 @@ document.addEventListener('click', async e => {
     if (!(nextLimit >= 0 && nextLimit < 10000000)) return toast('قيمة غير صحيحة', false);
     return run(btn, sb.from('customers').update({ credit_limit: Math.round(nextLimit * 100) / 100 }).eq('id', v), 'تم تعديل الحد');
   }
+  if ((v = g('block'))) {
+    const c = S.C.find(x => String(x.id) === String(v));
+    if (!c) return;
+    const block = !c.blocked;
+    const res = await openDialog({
+      title: block ? 'إيقاف العميل' : 'إلغاء إيقاف العميل',
+      message: block
+        ? `إيقاف «${c.name}»؟ لن يمكن زيادة دينه، ويبقى السداد مسموحًا.`
+        : `السماح بإضافة دين على «${c.name}» من جديد؟`,
+      confirmText: block ? 'إيقاف' : 'إلغاء الإيقاف',
+      danger: block
+    });
+    if (!res) return;
+    return run(btn, sb.rpc('set_customer_blocked', { p_id: v, p_blocked: block }), block ? 'تم إيقاف العميل' : 'تم إلغاء الإيقاف');
+  }
   if ((v = g('rename'))) {
     const c = S.C.find(x => String(x.id) === String(v));
     if (!c) return;

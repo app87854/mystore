@@ -359,7 +359,7 @@ export function hint(){
   if (!c) return h.textContent = '';
   const lim = Number(c.credit_limit), debt = Number(c.debt);
   const balanceText = fmt(debt);
-  h.textContent = `${balanceText} · حد الائتمان ${lim > 0 ? fmt(lim) : 'بلا حد'}` + (lim > 0 ? ` · المتاح ${fmt(lim - debt)}` : '');
+  h.textContent = `${balanceText} · حد الائتمان ${lim > 0 ? fmt(lim) : 'بلا حد'}` + (lim > 0 ? ` · المتاح ${fmt(lim - debt)}` : '') + (c.blocked ? ' · ⛔ موقوف: فاتورة السداد فقط' : '');
 }
 $('#inv-customer-search').addEventListener('focus', () => { S.customerOptionsOpen = true; renderCustomerOptions(); });
 let invSearchTimer = null;
@@ -423,7 +423,7 @@ export function renderCustomersList(){
     const balanceText = fmt(debt);
     return `<div class="cust-card" data-open-customer="${c.id}">
       <div class="top-row">
-        <span class="cname">${esc(c.name)}${no ? ` <bdi dir="ltr">${no}</bdi>` : ''}</span>
+        <span class="cname">${esc(c.name)}${no ? ` <bdi dir="ltr">${no}</bdi>` : ''}${c.blocked ? ' <span style="color:var(--bad)">· موقوف</span>' : ''}</span>
         <span class="cdebt ${balanceClass}">${balanceText}</span>
       </div>
       <div class="meta">حد الائتمان: ${Number(c.credit_limit) > 0 ? fmt(c.credit_limit) : 'بلا حد'}</div>
@@ -464,6 +464,7 @@ export function renderCustomerDetail(id){
   $('#profile-head').innerHTML = `
     <div class="pname">${esc(c.name)}${no ? ` <bdi dir="ltr">${no}</bdi>` : ''}</div>
     <div class="pbal">${fmt(debt)}</div>
+    ${c.blocked ? '<div class="pmeta" style="color:#ffb4ab;font-weight:800">⛔ موقوف: لا يُضاف له دين</div>' : ''}
     <div class="pmeta">${lim > 0 ? `حد الائتمان: ${fmt(lim)} · المتاح: ${fmt(lim - debt)}` : 'بلا حد ائتمان'}</div>
     <div class="profile-actions">
       <button class="btn" data-print-statement="${c.id}">حفظ كشف الحساب كصورة</button>
@@ -471,6 +472,7 @@ export function renderCustomerDetail(id){
       <button class="btn" data-pay="${c.id}" style="background:#66DBB9;color:#0F5C4D;font-size:17px;padding:14px">تسديد دفعة</button>
       ${S.admin ? `<button class="btn" data-rename="${c.id}">تعديل الاسم</button>` : ''}
       ${S.admin ? `<button class="btn" data-limit="${c.id}">تعديل الحد</button>` : ''}
+      ${S.admin ? `<button class="btn" data-block="${c.id}">${c.blocked ? 'إلغاء الإيقاف' : 'إيقاف العميل'}</button>` : ''}
       ${S.admin ? `<button class="btn del" style="order:99;background:transparent;color:#ffb4ab;border-color:rgba(255,180,171,.5)" data-del="${c.id}">حذف العميل</button>` : ''}
     </div>`;
   renderCustLink(c);
