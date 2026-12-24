@@ -112,7 +112,7 @@
         ? '<div class="paid">مدفوع منها ' + fmt(paid) + ' · المتبقي ' + fmt(total - paid) + '</div>' : '';
       return '<div class="tx">'
         + '<div class="t1"><span>' + t.label + '</span><span class="a ' + t.cls + '">' + t.sign + ' ' + fmt(total) + '</span></div>'
-        + '<div class="t2"><span>' + esc(dt(m.date)) + '</span></div>'
+        + '<div class="t2"><span>' + esc(dt(m.date)) + '</span>' + (m.seller ? '<span>البائع: ' + esc(m.seller) + '</span>' : '') + '</div>'
         + (m.note ? '<div class="note">' + esc(m.note) + '</div>' : '')
         + paidLine
         + '<div class="run"><span>الرصيد بعد الحركة</span><b>' + (Number(m.balance) < 0 ? 'له ' : '') + fmt(m.balance) + '</b></div>'
