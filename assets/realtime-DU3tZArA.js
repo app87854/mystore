@@ -1,0 +1,1 @@
+import{s as o}from"./index-rcyC5P3f.js";function i(t,n){let e;const c=()=>{clearTimeout(e),e=setTimeout(n,300)},s=o.channel(t);for(const r of["invoices","customers","payments"])s.on("postgres_changes",{event:"*",schema:"public",table:r},c);return s.subscribe(),()=>{clearTimeout(e),o.removeChannel(s)}}export{i as s};
