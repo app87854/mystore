@@ -199,6 +199,23 @@ document.addEventListener('click', async e => {
     if (!res) return;
     return run(btn, sb.rpc('update_payment', { p_id: Number(v), p_amount: m, p_note: note.trim() || null }), 'تم تعديل التسديد', closeInvoice);
   }
+  if ((v = g('convert-payment'))) {
+    const amount = Number(btn.dataset.convertAmount);
+    const cust = S.C.find(c => String(c.id) === String(btn.dataset.convertCustomer));
+    const debt = Number(cust?.debt ?? 0);
+    const after = Math.round((debt + 2 * amount) * 100) / 100;
+    const res = await openDialog({
+      title: `قلب التسديد #${v} إلى فاتورة دين`,
+      message: `سيُلغى هذا التسديد وتُنشأ بدلًا منه فاتورة دين بنفس القيمة والتاريخ والملاحظة.
+دين «${cust?.name || 'العميل'}» الحالي: ${fmt(debt, { oblique: true })}
+بعد القلب: ${fmt(after, { oblique: true })} (زيادة ${fmt(2 * amount, { oblique: true })})`,
+      confirmText: 'قلبها إلى دين',
+      danger: true
+    });
+    if (!res) return;
+    const key = requestKey('convert-payment', { id: Number(v) });
+    return run(btn, sb.rpc('convert_payment_to_debt_invoice', { p_id: Number(v), p_request_id: key }), 'تم قلبها إلى فاتورة دين', closeInvoice, 'convert-payment');
+  }
   if ((v = g('edit-user'))) {
     const u = S.U.find(x => String(x.id) === String(v)); if (!u) return;
     S.editingUserId = u.id;
