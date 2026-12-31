@@ -275,7 +275,8 @@ export function openPayment(id){
     </div>
     ${S.admin && !r.voided_at ? `<div class="card ${r.edited_at ? 'edited' : ''}" style="margin:0 0 10px;background:var(--soft)"><label>قيمة التسديد<input id="edit-payment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" value="${esc(r.amount)}"></label></div>` : `<div class="card ${r.edited_at ? 'edited' : ''}" style="margin:0 0 10px;background:var(--soft)"><div class="meta">القيمة</div><div style="font-size:28px;font-weight:800;color:var(--ok)">${fmt(r.amount)}</div></div>`}
     <div class="card" style="margin:0 0 14px;background:var(--soft)">${S.admin && !r.voided_at ? `<label>ملاحظة التسديد<textarea id="edit-payment-note">${esc(r.note || '')}</textarea></label>` : `<div class="meta">الملاحظة</div><div style="white-space:pre-wrap">${esc(r.note || '—')}</div>`}${r.voided_at && r.void_reason ? `<div class="meta" style="margin-top:8px">سبب الإلغاء: ${esc(r.void_reason)}</div>` : ''}</div>
-    ${!r.voided_at ? `<div class="row2">${S.admin ? `<button class="btn" data-save-payment="${r.id}">حفظ التعديل</button>` : '<span></span>'}<button class="btn del" data-void-payment="${r.id}">إلغاء التسديد</button></div>` : ''}`;
+    ${!r.voided_at ? `<div class="row2">${S.admin ? `<button class="btn" data-save-payment="${r.id}">حفظ التعديل</button>` : '<span></span>'}<button class="btn del" data-void-payment="${r.id}">إلغاء التسديد</button></div>` : ''}
+    ${S.admin && !r.voided_at ? `<button class="btn alt" style="width:100%;margin-top:10px" data-convert-payment="${r.id}" data-convert-amount="${esc(r.amount)}" data-convert-customer="${esc(r.customer_id || '')}">قلبها إلى فاتورة دين (أُدخلت سدادًا بالخطأ)</button>` : ''}`;
   $('#invoice-modal').classList.remove('hidden');
 }
 export function closeInvoice(){ $('#invoice-modal').classList.add('hidden'); }
