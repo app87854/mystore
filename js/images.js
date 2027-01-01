@@ -147,8 +147,8 @@ export function sinceSettlement(st){
   const settlement = st.rows[cut];
   const opening = {
     src: 'opening', id: null, d: settlement.d, voided: false, edited: false,
-    type: 'opening', title: 'رصيد مرحّل بعد آخر دفعة', note: null, by: '—',
-    debit: 0, credit: 0, balance: settlement.balance
+    type: 'opening', title: 'آخر دفعة — رصيد مرحّل بعدها', note: settlement.note || null, by: settlement.by || '—',
+    debit: 0, credit: settlement.credit, balance: settlement.balance
   };
   return { ...st, rows: [opening, ...st.rows.slice(cut + 1)], periodStart: settlement.d };
 }
@@ -212,10 +212,10 @@ export async function printStatement(customerId, btn, full = false){
       if (i % 2) { x.fillStyle = '#eef4f1'; x.fillRect(24, y, IMG_W - 48, rh); }
       const col = r.voided ? '#6b7280' : '#111', mid = y + rh / 2;
       lines.forEach((s, k) => T(x, s, IMG_W - 32, y + 18 + k * 20, { s: 14, col }));
-      const isIn = r.type === 'pay' || r.type === 'settlement';
-      const val = r.voided || r.type === 'opening' ? '—' : isIn ? '− ' + fmt(r.credit) : '+ ' + fmt(r.debit);
+      const isIn = r.type === 'pay' || r.type === 'settlement' || (r.type === 'opening' && r.credit > 0);
+      const val = r.voided ? '—' : isIn ? '− ' + fmt(r.credit) : r.type === 'opening' ? '—' : '+ ' + fmt(r.debit);
       let cx = IMG_W - 24 - cols[0];
-      [[val, r.voided || r.type === 'opening' ? col : isIn ? p.ok : p.bad, 800], [tripoliDate(r.d, true), col, 400], [r.by || '—', col, 400], [fmt(r.balance), col, 400]]
+      [[val, r.voided ? col : isIn ? p.ok : r.type === 'opening' ? col : p.bad, 800], [tripoliDate(r.d, true), col, 400], [r.by || '—', col, 400], [fmt(r.balance), col, 400]]
         .forEach(([s, color, w], k) => { T(x, s, cx - cols[k + 1] / 2, mid, { s: 14, col: color, w, al: 'center' }); cx -= cols[k + 1]; });
       x.strokeStyle = p.line; x.lineWidth = 1; x.beginPath(); x.moveTo(24, y + rh); x.lineTo(IMG_W - 24, y + rh); x.stroke(); y += rh;
     }
